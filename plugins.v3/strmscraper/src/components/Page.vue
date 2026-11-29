@@ -72,6 +72,7 @@ const refreshedLabel = computed(() =>
     : '尚未刷新',
 )
 const typeFilter = ref('all')
+const expandedMediaType = ref('')
 // 条目状态筛选：all / scraped / failed / skipped / pending（数字来自 overview.status）
 const statusFilter = ref('all')
 // 分类多选（组合键 `${父分类路径}::${分类名}`；一级分类回退项为 `::${分类名}`），空数组 = 不过滤
@@ -368,8 +369,7 @@ const pendingByCat = computed(() => {
 /**
  * 侧边栏分类树：全部媒体 + 各类型分组（组标题）+ 全部X + 二级分类（单选）。
  *
- * 数据源仍是 /overview 的 categories，但不再按当前 typeFilter 下钻，而是把电影/电视剧
- * （以及有媒体时的音乐）完整平铺，让用户能在侧边栏直接跳任意类型/分类。
+ * 数据源仍是 /overview 的 categories；电影和电视剧分类收在各自导航下拉中。
  */
 const sidebarGroups = computed(() => {
   const groups = []
@@ -427,6 +427,17 @@ const sidebarGroups = computed(() => {
   }
   return groups
 })
+
+const sidebarGroupsByType = computed(() => ({
+  movie: sidebarGroups.value.filter((group) => group.type === 'movie'),
+  tv: sidebarGroups.value.filter((group) => group.type === 'tv'),
+}))
+
+function toggleMediaType(key) {
+  const expanded = expandedMediaType.value === key
+  selectTypeOnly(key)
+  expandedMediaType.value = expanded ? '' : key
+}
 
 /** 窄屏分类选择复用侧栏数据，保留所有分类入口。 */
 const mobileCategories = computed(() =>
@@ -543,6 +554,7 @@ function statusTagClass(status) {
 
 /** 侧边栏：切到「全部媒体」。 */
 function selectAllMedia() {
+  expandedMediaType.value = ''
   view.value = 'grid'
   typeFilter.value = 'all'
   subFilters.value = []
@@ -550,6 +562,7 @@ function selectAllMedia() {
 
 /** 侧边栏：只按类型筛选（全部电影 / 全部电视剧 / 全部音乐）。 */
 function selectTypeOnly(key) {
+  if (key !== 'movie' && key !== 'tv') expandedMediaType.value = ''
   view.value = 'grid'
   typeFilter.value = key
   subFilters.value = []
@@ -557,6 +570,7 @@ function selectTypeOnly(key) {
 
 /** 侧边栏：单选二级分类，再点一次取消。 */
 function selectSubCat(child) {
+  expandedMediaType.value = child.type
   view.value = 'grid'
   typeFilter.value = child.type
   if (subFilters.value.includes(child.key)) subFilters.value = []
@@ -1008,22 +1022,40 @@ function closeOverlays() {
           <span>全部媒体</span>
           <em>{{ counts.all }}</em>
         </button>
-        <button
-          v-for="type in TYPE_TABS.slice(1)"
-          :key="type.key"
-          :class="[
-            'strm-sopt',
-            (view === 'grid' || view === 'detail') && typeFilter === type.key && !subFilters.length && 'on',
-          ]"
-          @click="selectTypeOnly(type.key)"
-        >
-          <StrmIcon
-            :name="type.key === 'movie' ? 'film' : type.key === 'tv' ? 'tv' : 'music'"
-            :size="18"
-          />
-          <span>{{ type.label }}</span>
-          <em>{{ counts[type.key] }}</em>
-        </button>
+        <div v-for="type in TYPE_TABS.slice(1)" :key="type.key" class="strm-type-nav">
+          <button
+            :class="['strm-sopt', (view === 'grid' || view === 'detail') && typeFilter === type.key && 'on']"
+            :aria-expanded="sidebarGroupsByType[type.key] ? expandedMediaType === type.key : undefined"
+            :aria-controls="sidebarGroupsByType[type.key] ? 'strm-categories-' + type.key : undefined"
+            @click="sidebarGroupsByType[type.key] ? toggleMediaType(type.key) : selectTypeOnly(type.key)"
+          >
+            <StrmIcon :name="type.key === 'movie' ? 'film' : type.key === 'tv' ? 'tv' : 'music'" :size="18" />
+            <span>{{ type.label }}</span>
+            <em>{{ counts[type.key] }}</em>
+            <StrmIcon v-if="sidebarGroupsByType[type.key]" name="chevron" :size="14"
+                      :class="['strm-type-arrow', expandedMediaType === type.key && 'is-open']" />
+          </button>
+          <div v-if="sidebarGroupsByType[type.key] && expandedMediaType === type.key"
+               :id="'strm-categories-' + type.key" class="strm-type-categories"
+               role="group" :aria-label="type.label + '分类'">
+            <button :class="['strm-sopt', 'is-child', view === 'grid' && typeFilter === type.key && !subFilters.length && 'on']"
+                    :aria-pressed="view === 'grid' && typeFilter === type.key && !subFilters.length"
+                    @click="selectTypeOnly(type.key)">
+              <span>全部{{ type.label }}</span><em>{{ counts[type.key] }}</em>
+            </button>
+            <template v-for="group in sidebarGroupsByType[type.key]" :key="group.path || group.name">
+              <p v-if="sidebarGroupsByType[type.key].length > 1" class="strm-sgroup">{{ group.name }}</p>
+              <button v-for="child in [...group.children, ...(group.loose ? [group.loose] : [])]" :key="child.key"
+                      :class="['strm-sopt', 'is-child', view === 'grid' && typeFilter === type.key && subFilters.includes(child.key) && 'on']"
+                      :aria-pressed="view === 'grid' && typeFilter === type.key && subFilters.includes(child.key)"
+                      @click="selectSubCat(child)">
+                <i class="strm-category-dot" :class="type.key"></i>
+                <span>{{ child.name }}</span><em>{{ child[type.key] || 0 }}</em>
+                <b v-if="child.pending" :title="child.pending + ' 项待刮削'">{{ child.pending }}</b>
+              </button>
+            </template>
+          </div>
+        </div>
         <button :class="['strm-sopt', view === 'pending' && 'on']" @click="switchView('pending')">
           <StrmIcon name="sparkles" :size="18" /><span>NFO 待补全</span><em>{{ nfo.total }}</em>
         </button>
@@ -1032,46 +1064,6 @@ function closeOverlays() {
           <span>刮削记录</span>
           <StrmIcon name="chevron" :size="14" class="strm-nav-arrow" />
         </button>
-      </nav>
-      <div class="strm-side-divider"></div>
-      <div class="strm-side-label">
-        媒体分类
-        <span>{{ sidebarGroups.reduce((sum, group) => sum + group.children.length, 0) }}</span>
-      </div>
-      <nav class="strm-category-nav" aria-label="分类筛选">
-        <template v-for="group in sidebarGroups" :key="group.path || group.name">
-          <div v-if="group.children.length || group.loose" class="strm-sgroup">
-            {{ group.name }}
-          </div>
-          <button
-            v-for="child in group.children"
-            :key="child.key"
-            :class="[
-              'strm-sopt',
-              'is-child',
-              view === 'grid' &&
-                typeFilter === group.type &&
-                subFilters.includes(child.key) &&
-                'on',
-            ]"
-            @click="selectSubCat(child)"
-          >
-            <i class="strm-category-dot" :class="group.type"></i>
-            <span>{{ child.name }}</span>
-            <em>{{ child[group.type] || 0 }}</em>
-            <b v-if="child.pending" :title="child.pending + ' 项待刮削'">{{ child.pending }}</b>
-          </button>
-          <button
-            v-if="group.loose"
-            :class="['strm-sopt', 'is-child', subFilters.includes(group.loose.key) && 'on']"
-            @click="selectSubCat(group.loose)"
-          >
-            <i class="strm-category-dot"></i>
-            <span>{{ group.loose.name }}</span>
-            <em>{{ group.loose[group.type] || 0 }}</em>
-          </button>
-        </template>
-        <p v-if="!sidebarGroups.length" class="strm-side-empty">扫描后显示媒体分类</p>
       </nav>
       <div class="strm-side-bottom">
         <div class="strm-monitor-card">
@@ -2037,7 +2029,37 @@ function closeOverlays() {
 .strm-side-nav {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
   gap: 4px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  padding: 3px 3px 8px;
+  margin: -3px -3px 0;
+}
+.strm-type-nav,
+.strm-side-nav > .strm-sopt {
+  flex-shrink: 0;
+}
+.strm-type-arrow {
+  transform: rotate(-90deg);
+  opacity: 0.6;
+  transition: transform 0.18s ease;
+}
+.strm-type-arrow.is-open {
+  transform: rotate(0);
+}
+.strm-type-categories {
+  margin: 5px 0 8px 20px;
+  padding-left: 9px;
+  border-left: 1px solid var(--strm-line);
+}
+.strm-type-categories .strm-sopt > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .strm-sopt {
   border: 0;
@@ -2084,19 +2106,6 @@ function closeOverlays() {
   transform: rotate(-90deg);
   opacity: 0.5;
 }
-.strm-side-divider {
-  height: 1px;
-  flex-shrink: 0;
-  background: var(--strm-line);
-  margin: 23px 9px 21px;
-}
-.strm-category-nav {
-  overflow-y: auto;
-  min-height: 60px;
-  scrollbar-width: thin;
-  flex: 1;
-  padding-bottom: 15px;
-}
 .strm-sgroup {
   color: var(--strm-muted);
   font-size: 11px;
@@ -2133,12 +2142,8 @@ function closeOverlays() {
   padding: 0 4px;
   border-radius: 3px;
 }
-.strm-side-empty {
-  color: var(--strm-muted);
-  padding: 8px 12px;
-  font-size: 12px;
-}
 .strm-side-bottom {
+  flex-shrink: 0;
   margin-top: auto;
   padding-top: 12px;
 }
