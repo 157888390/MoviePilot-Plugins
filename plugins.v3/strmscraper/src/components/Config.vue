@@ -24,9 +24,14 @@ const DEFAULTS = {
   exclude_keywords: '',
   record_enabled: true,
   cron_expression: '',
+  nfo_enabled: false,
+  nfo_backup: true,
+  nfo_dry_run: false,
+  nfo_retry_hours: 12,
 }
 
 const config = reactive({ ...DEFAULTS })
+const nfoError = computed(() => config.nfo_enabled && (!Number.isFinite(Number(config.nfo_retry_hours)) || Number(config.nfo_retry_hours) < 6 || Number(config.nfo_retry_hours) > 8760) ? '重试间隔须为 6–8760 小时' : '')
 const scanning = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -66,7 +71,7 @@ const apiCall = (method, path, payload) => {
 }
 
 function submit() {
-  if (cronError.value) return
+  if (cronError.value || nfoError.value) return
   normalizeCron()
   emit('save', { ...config })
 }
@@ -237,6 +242,36 @@ async function scanNow() {
           <button type="button" @click="config.cron_expression = ''">关闭定时</button>
         </div>
       </section>
+      <section class="cfg-section">
+        <div class="cfg-section-head">
+          <span>04</span>
+          <div><h3>NFO 多源补全</h3><p>保留已有内容，缺项继续从宿主其它数据源补充</p></div>
+        </div>
+        <div class="cfg-grid">
+          <label v-for="option in [
+            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后继续补缺' },
+            { key: 'nfo_backup', label: '写回前备份', desc: '保留同目录 .bak 备份' },
+            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失字段，不请求数据源' },
+          ]" :key="option.key" class="cfg-switch">
+            <span><b>{{ option.label }}</b><small>{{ option.desc }}</small></span>
+            <input v-model="config[option.key]" type="checkbox" role="switch" />
+            <i class="cfg-toggle" aria-hidden="true"></i>
+          </label>
+        </div>
+        <label class="cfg-field">
+          <span class="cfg-label">待补全重试间隔 <small>小时，默认每天两次</small></span>
+          <input v-model.number="config.nfo_retry_hours" class="cfg-input" type="number" min="6" max="8760"
+                 :disabled="!config.nfo_enabled" :aria-invalid="!!nfoError" />
+          <p v-if="nfoError" class="cfg-error">{{ nfoError }}</p>
+        </label>
+        <div class="cfg-presets">
+          <span>检查频率</span>
+          <button type="button" @click="config.nfo_retry_hours = 12">每天两次</button>
+          <button type="button" @click="config.nfo_retry_hours = 24">每天一次</button>
+          <button type="button" @click="config.nfo_retry_hours = 48">每两天一次</button>
+        </div>
+        <p class="cfg-field-tip">未补齐的记录持久保存，重启后继续，实际补齐后自动移出。可处理独立 NFO；同一路径请只启用一处 NFO 补全。</p>
+      </section>
     </div>
     <footer class="cfg-foot">
       <button type="button" class="cfg-scan" :disabled="scanning" @click="scanNow">
@@ -245,7 +280,7 @@ async function scanNow() {
       </button>
       <div class="cfg-foot-right">
         <button type="button" class="cfg-btn ghost" @click="close">取消</button>
-        <button type="submit" class="cfg-btn" :disabled="!!cronError">
+        <button type="submit" class="cfg-btn" :disabled="!!cronError || !!nfoError">
           <StrmIcon name="check" :size="15" />
           保存设置
         </button>

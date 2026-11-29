@@ -43,6 +43,9 @@ from app.schemas.response import Response
 from app.sdk.logging import logger
 from app.sdk.plugin import _PluginBase
 
+from .nfo_completion import NfoCompletion
+from .nfo_completion.pending import PendingList
+
 # 只保护 _scraped 去重表。刮削本身的互斥不靠这把锁，而是由「队列唯一的消费线程」保证：
 # 全文只有 __worker_loop 一个线程会调用 __scrape_target，因此不存在并发刮削同一目录的可能。
 lock = threading.Lock()
@@ -278,7 +281,7 @@ class StrmScraper(_PluginBase):
     # 插件名称
     plugin_name = "STRM监控刮削"
     # 插件描述
-    plugin_desc = "监控目录中新增的.strm文件，自动调用主程序刮削链（ScrapingChain）补齐元数据（tvshow.nfo/海报等），界面按分类目录分组，支持按分类刷新，刮削记录落插件数据目录。V3 专用插件。"
+    plugin_desc = "监控 STRM 并调用宿主刮削链，支持 NFO 多源补缺、持久化待补全列表和低频定时重试，统一队列与 Vue 媒体管理界面。"
     # 插件标签（与 package.v3.json 的 labels 保持一致）
     plugin_label = "刮削,STRM,监控"
     # 插件图标（自定义图标必须写成完整 URL：裸文件名只会去官方库 icons/ 里找，找不到就回退成拼图占位图）
@@ -286,8 +289,8 @@ class StrmScraper(_PluginBase):
         "https://raw.githubusercontent.com/157888390/MoviePilot-Plugins"
         "/main/icons/strmscraper.png"
     )
-    # 插件版本（V3 专用：本轮移除侧栏入口、新增音乐类型识别、规范化并发与缓存）
-    plugin_version = "3.4.0"
+    # 插件版本（V3 专用）
+    plugin_version = "3.5.0"
     # 插件作者
     plugin_author = "157888390"
     # 作者主页
@@ -351,12 +354,48 @@ class StrmScraper(_PluginBase):
     # 任何时间窗口，也不会把「跑完后再点一次」误判成重复。
     _scan_tokens: set = set()
 
+    _nfo_enabled = False
+    _nfo_backup = True
+    _nfo_dry_run = False
+    _nfo_retry_hours = 12
+
+    def __init__(self):
+        super().__init__()
+        self.__init_runtime()
+
+    def __init_runtime(self):
+        if self.__dict__.get("_runtime_ready"):
+            return
+        for key, value in {
+            "_observer": [], "_scraped": {}, "_queue": [], "_queue_lock": threading.Lock(),
+            "_record_lock": threading.Lock(), "_poster_lock": threading.Lock(), "_state_lock": threading.Lock(),
+            "_list_cache": {"time": 0.0, "items": []}, "_category_map": {}, "_poster_cache": {},
+            "_state_cache": {}, "_recent": [], "_stats": {"done": 0, "failed": 0, "canceled": 0},
+            "_cancel_record": {}, "_scan_tokens": set(), "_current": None,
+            "_worker_running": False, "_worker_token": None, "_worker_done": None,
+            "_nfo_completion": None, "_nfo_lock": threading.RLock(),
+        }.items():
+            setattr(self, key, value)
+        self._runtime_ready = True
+
+    def __completion(self):
+        with self._nfo_lock:
+            if self._nfo_completion is None:
+                self._nfo_completion = NfoCompletion(self.get_data, self.save_data,
+                                                   retry_hours=self._nfo_retry_hours,
+                                                   backup=self._nfo_backup, dry_run=self._nfo_dry_run)
+            return self._nfo_completion
+
     def init_plugin(self, config: dict = None):
         """读取配置、清理历史遗留数据并按需重启目录监控，允许重复调用。"""
         # 先停止上一代监控与消费者并等待其退出，再重置运行态：否则旧 worker 仍可能
         # 在新一代缓存/磁盘上继续写状态，与新初始化互相覆盖。
+        self.__init_runtime()
         self.stop_service()
-
+        if self._worker_done is not None and not self._worker_done.is_set():
+            self._enabled = False
+            logger.warn("STRM 旧消费者仍在退出，本次初始化已停止，请稍后重新启用")
+            return
         self._scraped = {}
         self._list_cache = {"time": 0.0, "items": []}
         self._list_dirty = True
@@ -375,8 +414,9 @@ class StrmScraper(_PluginBase):
         except Exception as e:
             logger.debug(f"清理历史刮削数据失败（非阻断）：{e}")
 
-        if config:
-            self._enabled = config.get("enabled")
+        config = config or {}
+        if isinstance(config, dict):
+            self._enabled = bool(config.get("enabled", False))
             self._mode = config.get("mode") or "compatibility"
             self._monitor_dirs = config.get("monitor_dirs") or ""
             self._exclude_keywords = config.get("exclude_keywords") or ""
@@ -385,7 +425,24 @@ class StrmScraper(_PluginBase):
             self._cron_expression = config.get("cron_expression") or ""
             # 缺省为 True：老配置没有这个键时保持记录开启
             self._record_enabled = config.get("record_enabled", True)
+            self._nfo_enabled = bool(config.get("nfo_enabled", False))
+            self._nfo_backup = bool(config.get("nfo_backup", True))
+            self._nfo_dry_run = bool(config.get("nfo_dry_run", False))
+            try:
+                hours = float(config.get("nfo_retry_hours", 12))
+                self._nfo_retry_hours = hours if 6 <= hours <= 8760 else 12
+            except (TypeError, ValueError):
+                self._nfo_retry_hours = 12
             # 历史配置里的 sidebar_enabled 已废弃：侧栏入口整体移除，读取时直接忽略
+
+        with self._nfo_lock:
+            self._nfo_completion = None
+        if self._nfo_enabled:
+            try:
+                self.__completion()
+            except Exception as error:
+                self._nfo_enabled = False
+                logger.error(f"NFO 待补全数据读取失败，已暂停补全以保护原始记录：{error}")
 
         if self._enabled:
             monitor_dirs = [d.strip() for d in self._monitor_dirs.split("\n") if d.strip()]
@@ -413,6 +470,10 @@ class StrmScraper(_PluginBase):
                         )
                     else:
                         logger.error(f"启动STRM监控失败 {mon_path}：{err}")
+
+        if self._enabled and self._nfo_enabled:
+            self.__enqueue_nfo_scan([], source="event")
+            self.__retry_nfo_pending()
 
         if self._onlyonce:
             logger.info("STRM监控刮削：3秒后立即全量扫描一次")
@@ -448,6 +509,8 @@ class StrmScraper(_PluginBase):
             "onlyonce": False,
             "record_enabled": self._record_enabled,
             "cron_expression": self._cron_expression,
+            "nfo_enabled": self._nfo_enabled, "nfo_backup": self._nfo_backup,
+            "nfo_dry_run": self._nfo_dry_run, "nfo_retry_hours": self._nfo_retry_hours,
         })
 
     def get_state(self) -> bool:
@@ -469,6 +532,10 @@ class StrmScraper(_PluginBase):
         用户显式触发的刮削不走这个窗口 —— 那是「我就是要现在刮」的语义。
         """
         try:
+            if event_path.lower().endswith(".nfo"):
+                if self._enabled and self._nfo_enabled:
+                    self.__enqueue_nfo_paths([event_path], source="event")
+                return
             if not event_path.lower().endswith(".strm"):
                 return
             if self.__is_excluded(event_path):
@@ -890,7 +957,8 @@ class StrmScraper(_PluginBase):
             return []
 
     def __write_record(
-        self, target: str, target_type: str, success: bool, message: str = "", error_code: str = ""
+        self, target: str, target_type: str, success: bool, message: str = "", error_code: str = "",
+        field_sources: Optional[Dict[str, str]] = None,
     ):
         """
         追加一条刮削记录并落盘。
@@ -916,6 +984,7 @@ class StrmScraper(_PluginBase):
                     "success": bool(success),
                     "message": message or "",
                     "error_code": error_code or "",
+                    **({"field_sources": dict(field_sources)} if field_sources else {}),
                 })
                 if len(records) > RECORD_LIMIT:
                     records = records[-RECORD_LIMIT:]
@@ -1373,6 +1442,8 @@ class StrmScraper(_PluginBase):
         added = deduped = 0
         resolved = self._overwrite if overwrite is None else bool(overwrite)
         with self._queue_lock:
+            if self._stopping:
+                return {"queued": 0, "deduped": len(items)}
             # 队列与执行中项都为空时，上一批任务已全部结束，取消记录随之失效，
             # 清掉避免「取消一次后新任务被永久跳过」。
             if not self._queue and self._current is None:
@@ -1457,6 +1528,8 @@ class StrmScraper(_PluginBase):
             # 统一成正斜杠再比前缀：Windows 下目标是反斜杠路径，只比 "/" 会整片漏判
             return str(value).replace("\\", "/").rstrip("/")
 
+        if kind in {"nfo", "nfo_scan"}:
+            return False
         target = norm(target)
         for item in active:
             if not item or item.get("kind") != "dir":
@@ -1563,7 +1636,7 @@ class StrmScraper(_PluginBase):
         item_epoch = int(item.get("epoch") or 0)
         key = str(item.get("key") or "")
         origin = str(item.get("origin") or "")
-        for epoch, keys in self._cancel_record.items():
+        for epoch, keys in list(self._cancel_record.items()):
             if epoch <= item_epoch:
                 continue
             if "*" in keys:
@@ -1610,7 +1683,7 @@ class StrmScraper(_PluginBase):
                     if self.__should_skip(item):
                         # 命中取消标记：不执行，写 skipped，继续取下一项
                         kind = str(item.get("kind") or "dir")
-                        if kind != "scan":
+                        if kind in {"dir", "file"}:
                             self.__write_state(
                                 str(item.get("target") or ""), "skipped", "unknown", "已取消"
                             )
@@ -1647,6 +1720,12 @@ class StrmScraper(_PluginBase):
     def __run_item(self, item: Dict[str, Any]):
         """执行队列中的一项：scan 项展开成具体目录，其余直接刮削并累计统计。"""
         kind = str(item.get("kind") or "dir")
+        if kind == "nfo_scan":
+            self.__expand_nfo_scan(item)
+            return
+        if kind == "nfo":
+            self.__run_nfo(item)
+            return
         if kind == "scan":
             if self.__should_skip(item):
                 logger.info("STRM扫描：扫描已被取消，跳过展开")
@@ -1678,6 +1757,11 @@ class StrmScraper(_PluginBase):
         ok, msg = self.__scrape_target(
             Path(str(item.get("target"))), kind, bool(item.get("overwrite"))
         )
+        if self._nfo_enabled and not self._stopping and not self.__should_skip(item):
+            target = Path(str(item.get("target")))
+            paths = [str(target.with_suffix(".nfo"))] if kind == "file" else [str(target)]
+            self.__enqueue_nfo_scan(paths, source="event", origin=str(item.get("key") or ""),
+                                    epoch=item.get("epoch"))
         with self._queue_lock:
             self._stats["done" if ok else "failed"] += 1
             self._recent.append({
@@ -1690,6 +1774,113 @@ class StrmScraper(_PluginBase):
             })
             del self._recent[:-QUEUE_RECENT_LIMIT]
 
+    # NFO completion uses the same consumer as scraping, with distinct operation keys.
+    def __nfo_allowed(self, path):
+        return self.__is_allowed(str(path)) and not self.__is_excluded(str(path))
+
+    def __enqueue_nfo_paths(self, paths, source="event", force=False, origin="", epoch=None):
+        if not self._enabled or not self._nfo_enabled or self._stopping:
+            return {"queued": 0, "deduped": 0}
+        pending = self.__completion().pending
+        items = []
+        for raw_path in paths:
+            path = PendingList.key(raw_path)
+            if Path(path).suffix.lower() != ".nfo" or not self.__nfo_allowed(path):
+                continue
+            record = pending.get(path)
+            if record and not force and record["next_retry"] > time.time():
+                continue
+            item = {"key": f"nfo:{path}", "kind": "nfo", "target": path, "origin": origin}
+            if epoch is not None:
+                item["epoch"] = epoch
+            items.append(item)
+        return self.__enqueue(items, overwrite=False, source=source)
+
+    def __enqueue_nfo_scan(self, paths, source="user", origin="", epoch=None):
+        if not self._enabled or not self._nfo_enabled or self._stopping:
+            return {"queued": 0, "deduped": 0}
+        targets = sorted(set(PendingList.key(path) for path in paths))
+        key = "nfo_scan:" + json.dumps(targets, ensure_ascii=False)
+        item = {"key": key, "kind": "nfo_scan", "paths": targets, "origin": origin}
+        if epoch is not None:
+            item["epoch"] = epoch
+        return self.__enqueue([item], overwrite=False, source=source)
+
+    def __expand_nfo_scan(self, item):
+        if not self._enabled or not self._nfo_enabled:
+            return
+        epoch = self._abort_epoch
+        paths = item.get("paths") or [line.strip() for line in self._monitor_dirs.splitlines() if line.strip()]
+        batch = []
+        for raw_path in paths:
+            target = Path(raw_path)
+            if not self.__nfo_allowed(target):
+                continue
+            if not target.exists():
+                continue
+            candidates = target.rglob("*") if target.is_dir() else [target]
+            for path in candidates:
+                if epoch != self._abort_epoch or self._stopping or self.__should_skip(item):
+                    return
+                if path.suffix.lower() != ".nfo" or not path.is_file():
+                    continue
+                batch.append(str(path))
+                if len(batch) >= 64:
+                    self.__enqueue_nfo_paths(batch, source=item.get("source", "event"),
+                                             origin=item.get("origin") or item["key"], epoch=item.get("epoch"))
+                    batch = []
+        if batch and not self.__should_skip(item):
+            self.__enqueue_nfo_paths(batch, source=item.get("source", "event"),
+                                     origin=item.get("origin") or item["key"], epoch=item.get("epoch"))
+
+    def __run_nfo(self, item):
+        path = Path(str(item.get("target")))
+        if not self._enabled or not self._nfo_enabled or not self.__nfo_allowed(path):
+            return
+        epoch = self._abort_epoch
+        result = self.__completion().process(path, cancelled=lambda:
+            self._stopping or epoch != self._abort_epoch or self.__should_skip(item))
+        status = result["status"]
+        logger.info(f"NFO 补全 {path}：{result['message']}；来源：{result['sources']}")
+        if status != "unsupported":
+            self.__write_record(str(path), "nfo", status not in {"failed", "canceled"}, result["message"],
+                                field_sources=result["sources"])
+        with self._queue_lock:
+            counter = "canceled" if status == "canceled" else "failed" if status == "failed" else "done"
+            self._stats[counter] += 1
+            self._recent.append({"kind": "nfo", "target": str(path), "source": item.get("source"),
+                                 "success": status not in {"failed", "canceled"}, "status": status,
+                                 "message": result["message"], "missing": result["missing"],
+                                 "field_sources": result["sources"], "time": time.time()})
+            del self._recent[:-QUEUE_RECENT_LIMIT]
+
+    def __retry_nfo_pending(self, force=False):
+        if not self._enabled or not self._nfo_enabled:
+            return {"queued": 0, "deduped": 0}
+        items = self.__completion().pending.snapshot(due_only=not force)
+        return self.__enqueue_nfo_paths([item["path"] for item in items], source="user" if force else "event",
+                                         force=True)
+
+    def api_nfo_pending(self):
+        # Listing is available even when disabled; records are retained across config changes.
+        pending = self.__completion().pending.snapshot()
+        return self.__envelope({"enabled": self._enabled and self._nfo_enabled, "retry_hours": self._nfo_retry_hours,
+                                "total": len(pending), "items": [dict(item, in_scope=self.__nfo_allowed(item["path"]))
+                                                                   for item in pending]})
+
+    def api_nfo_scan(self, payload: Dict[str, Any] = Body(default={})):
+        if not self._enabled or not self._nfo_enabled:
+            return self.__envelope(None, False, "请先启用插件及 NFO 多源补全")
+        paths = (payload or {}).get("paths") or []
+        if not isinstance(paths, list) or any(not isinstance(path, str) or not self.__nfo_allowed(path) for path in paths):
+            return self.__envelope(None, False, "检测路径须位于监控目录且不命中排除规则")
+        return self.__envelope(self.__enqueue_nfo_scan(paths))
+
+    def api_nfo_retry(self):
+        if not self._enabled or not self._nfo_enabled:
+            return self.__envelope(None, False, "请先启用插件及 NFO 多源补全")
+        return self.__envelope(self.__retry_nfo_pending(force=True))
+
     # ------------------------------------------------------------------
     # 远程触发 / API
     # ------------------------------------------------------------------
@@ -1700,6 +1891,12 @@ class StrmScraper(_PluginBase):
         ``/strm_rescrape`` 保持默认 apikey 认证，供外部脚本或旧调用方使用。
         """
         return [
+            {"path": "/nfo/pending", "endpoint": self.api_nfo_pending, "methods": ["GET"],
+             "auth": "bear", "summary": "待补全 NFO 列表", "response_model": Dict[str, Any]},
+            {"path": "/nfo/scan", "endpoint": self.api_nfo_scan, "methods": ["POST"],
+             "auth": "bear", "summary": "检测并补全监控目录 NFO", "response_model": Dict[str, Any]},
+            {"path": "/nfo/retry", "endpoint": self.api_nfo_retry, "methods": ["POST"],
+             "auth": "bear", "summary": "立即重试待补全 NFO", "response_model": Dict[str, Any]},
             {
                 "path": "/strm_scan",
                 "endpoint": self.api_scan,
@@ -1995,7 +2192,7 @@ class StrmScraper(_PluginBase):
         让界面能区分「已刮削」与「目标目录已不存在」，而不是删完目录后记录看起来还在。
 
         :param success: ``true``/``false`` 只取成功/失败记录，空串不过滤
-        :param type: ``dir``/``file`` 只取对应刮削类型，空串不过滤
+        :param type: ``dir``/``file``/``nfo`` 只取对应任务类型，空串不过滤
         :param category: 只取该分类下的记录，空串不过滤
         :param since/until: ``YYYY-MM-DD`` 时间范围（闭区间），空串不过滤
         """
@@ -2310,28 +2507,39 @@ class StrmScraper(_PluginBase):
         """
         注册定时扫描服务：配置了合法 cron 表达式时，到点把一次全量扫描并入队列。
 
-        留空或表达式非法返回 None 关闭；用宿主调度器（``get_service`` 契约）而非
+        NFO 补全启用时另注册每小时的到期检查；cron 留空仅关闭 STRM 定时扫描。
+        用宿主调度器（``get_service`` 契约）而非
         自建线程，定时器随插件生命周期被宿主统一管理，应用关闭时也会被一并收敛。
 
         ``trigger`` 必须是 APScheduler 的 Trigger 实例（官方 FAQ 04 的写法），
         不能填 cron 字符串 —— 宿主会原样透传给 ``add_job()``。
         """
+        services = []
+        if self._enabled and self._nfo_enabled:
+            services.append({
+                "id": "strmscraper_nfo_retry", "name": "NFO 待补全检查",
+                "trigger": "interval", "func": self.__retry_nfo_pending,
+                "kwargs": {"hours": 1, "coalesce": True, "max_instances": 1},
+            })
         cron = normalize_cron(self._cron_expression)
         if not cron:
-            return None
-        return [{
+            return services or None
+        services.append({
             "id": "strmscraper_scheduled_scan",
             "name": "STRM定时扫描",
             "trigger": CronTrigger.from_crontab(cron),
             "func": self.__scheduled_scan,
             "kwargs": {},
-        }]
+        })
+        return services
 
     def __scheduled_scan(self):
         """定时扫描回调：把一次全量补漏扫描并入队列，覆盖策略跟随插件配置。"""
         if not self._enabled:
             return
         result = self.__enqueue_scan(scope="all", paths=[], overwrite=None, source="user")
+        if self._nfo_enabled:
+            self.__enqueue_nfo_scan([], source="event")
         logger.info(f"STRM定时扫描：全量扫描已入队（新增 {result['queued']} 项）")
 
     @staticmethod
@@ -2438,6 +2646,20 @@ class StrmScraper(_PluginBase):
                                 ],
                             },
                         ],
+                    },
+                    {
+                        "component": "VRow",
+                        "content": [
+                            {"component": "VCol", "props": {"cols": 12, "md": 4},
+                             "content": [{"component": "VSwitch", "props": {"model": model, "label": label}}]}
+                            for model, label in [("nfo_enabled", "NFO 多源补全"),
+                                                 ("nfo_backup", "补全前备份"),
+                                                 ("nfo_dry_run", "仅检测不写回")]
+                        ] + [{"component": "VCol", "props": {"cols": 12},
+                              "content": [{"component": "VTextField", "props": {
+                                  "model": "nfo_retry_hours", "label": "待补全重试间隔（小时）",
+                                  "type": "number", "min": 6, "max": 8760,
+                                  "hint": "默认 12 小时，每天两次；未到期不会请求来源", "persistent-hint": True}}]}],
                     },
                     {
                         "component": "VRow",
@@ -2552,6 +2774,7 @@ class StrmScraper(_PluginBase):
             "exclude_keywords": "",
             "record_enabled": True,
             "cron_expression": "",
+            "nfo_enabled": False, "nfo_backup": True, "nfo_dry_run": False, "nfo_retry_hours": 12,
         }
 
     def get_page(self) -> Optional[List[dict]]:
@@ -2580,37 +2803,32 @@ class StrmScraper(_PluginBase):
         ]
 
     def stop_service(self):
-        """
-        停止目录监控，并让刮削队列的消费者在下一个检查点退出。
-
-        顺序很重要：先置停止标记并停掉 observer（不再有新事件），再递增中止代次并等待
-        旧 worker 真正退场（带超时），最后才允许新一代接管 —— 避免插件重载时新旧两个
-        消费者同时刮削同一目录、互相覆盖状态。
-        """
+        """Retain the old consumer until its actual exit, including after a stop timeout."""
+        self.__init_runtime()
         self._stopping = True
         self._abort_epoch += 1
-        # 先停 observer：停止期间不应再有新的文件事件涌入并拉起新 worker
         for observer in self._observer:
             try:
                 observer.stop()
-            except Exception as e:
-                logger.error(f"停止STRM监控失败：{str(e)}")
+            except Exception as error:
+                logger.error(f"停止 STRM 监控失败：{error}")
         with self._queue_lock:
             self._queue = []
-            self._worker_running = False
-            self._worker_token = None
-            done = self._worker_done
-            self._current = None
             self._scan_tokens = set()
-            self._cancel_record = {}
-        # 等待旧 worker 完全退出：worker 仍在 ScrapingChain 网络/IO 中时，立即把
-        # running 置 False 会让新一代 worker 抢跑，导致并发刮削与状态/队列互相覆盖。
-        if done is not None and not done.wait(timeout=WORKER_STOP_TIMEOUT):
-            logger.warn("STRM刮削队列：旧消费者未在超时内退出，可能存在短暂并发")
+            done = self._worker_done
+        timed_out = done is not None and not done.wait(timeout=WORKER_STOP_TIMEOUT)
+        if timed_out:
+            logger.warn("STRM 队列旧消费者仍在退出，保留停止状态以阻止并发消费者")
         for observer in self._observer:
             try:
                 observer.join(timeout=5)
-            except Exception as e:
-                logger.error(f"停止STRM监控失败：{str(e)}")
+            except Exception as error:
+                logger.error(f"停止 STRM 监控失败：{error}")
         self._observer = []
-        self._stopping = False
+        with self._queue_lock:
+            if not timed_out:
+                self._worker_running = False
+                self._worker_token = None
+                self._current = None
+                self._cancel_record = {}
+                self._stopping = False

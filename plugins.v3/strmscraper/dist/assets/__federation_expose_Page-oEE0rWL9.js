@@ -173,70 +173,103 @@ const _hoisted_104 = { class: "strm-detail-foot" };
 const _hoisted_105 = { class: "strm-sel" };
 const _hoisted_106 = { class: "strm-foot-right" };
 const _hoisted_107 = ["disabled"];
-const _hoisted_108 = { class: "strm-rec-head" };
-const _hoisted_109 = { class: "strm-rec-count" };
-const _hoisted_110 = { class: "strm-foot-right" };
+const _hoisted_108 = { class: "strm-section-title" };
+const _hoisted_109 = { class: "strm-row-actions" };
+const _hoisted_110 = ["disabled"];
 const _hoisted_111 = ["disabled"];
 const _hoisted_112 = ["disabled"];
-const _hoisted_113 = { class: "strm-rec-filter" };
-const _hoisted_114 = ["value"];
-const _hoisted_115 = ["disabled"];
-const _hoisted_116 = {
-  key: 0,
-  class: "strm-empty"
-};
+const _hoisted_113 = { class: "strm-nfo-note" };
+const _hoisted_114 = { key: 0 };
+const _hoisted_115 = { key: 1 };
+const _hoisted_116 = { class: "strm-nfo-search" };
 const _hoisted_117 = {
-  key: 1,
+  key: 0,
   class: "strm-empty"
 };
 const _hoisted_118 = {
+  key: 1,
+  class: "strm-empty"
+};
+const _hoisted_119 = {
+  key: 2,
+  class: "strm-nfo-list"
+};
+const _hoisted_120 = { class: "strm-nfo-title" };
+const _hoisted_121 = { class: "strm-nfo-path" };
+const _hoisted_122 = { class: "strm-nfo-fields" };
+const _hoisted_123 = { class: "strm-nfo-meta" };
+const _hoisted_124 = { class: "strm-nfo-reason" };
+const _hoisted_125 = { class: "strm-nfo-pages" };
+const _hoisted_126 = ["disabled"];
+const _hoisted_127 = ["disabled"];
+const _hoisted_128 = { class: "strm-rec-head" };
+const _hoisted_129 = { class: "strm-rec-count" };
+const _hoisted_130 = { class: "strm-foot-right" };
+const _hoisted_131 = ["disabled"];
+const _hoisted_132 = ["disabled"];
+const _hoisted_133 = { class: "strm-rec-filter" };
+const _hoisted_134 = ["value"];
+const _hoisted_135 = ["disabled"];
+const _hoisted_136 = {
+  key: 0,
+  class: "strm-empty"
+};
+const _hoisted_137 = {
+  key: 1,
+  class: "strm-empty"
+};
+const _hoisted_138 = {
   key: 2,
   class: "strm-rec-list"
 };
-const _hoisted_119 = { class: "strm-rec-main" };
-const _hoisted_120 = { class: "strm-rec-top" };
-const _hoisted_121 = ["title"];
-const _hoisted_122 = {
+const _hoisted_139 = { class: "strm-rec-main" };
+const _hoisted_140 = { class: "strm-rec-top" };
+const _hoisted_141 = ["title"];
+const _hoisted_142 = {
   key: 0,
   class: "strm-tag is-plain"
 };
-const _hoisted_123 = {
+const _hoisted_143 = {
   key: 1,
+  class: "strm-tag is-plain"
+};
+const _hoisted_144 = {
+  key: 2,
   class: "strm-tag is-warn"
 };
-const _hoisted_124 = ["title"];
-const _hoisted_125 = ["title"];
-const _hoisted_126 = { class: "strm-rec-time" };
-const _hoisted_127 = {
+const _hoisted_145 = ["title"];
+const _hoisted_146 = ["title"];
+const _hoisted_147 = { class: "strm-rec-time" };
+const _hoisted_148 = {
   key: 0,
   class: "strm-queue-layer"
 };
-const _hoisted_128 = { class: "strm-drawer-head" };
-const _hoisted_129 = { class: "strm-drawer-icon" };
-const _hoisted_130 = { class: "strm-queue-stats" };
-const _hoisted_131 = { class: "strm-queue-scroll" };
-const _hoisted_132 = {
+const _hoisted_149 = { class: "strm-drawer-head" };
+const _hoisted_150 = { class: "strm-drawer-icon" };
+const _hoisted_151 = { class: "strm-queue-stats" };
+const _hoisted_152 = { class: "strm-queue-scroll" };
+const _hoisted_153 = {
   key: 0,
   class: "strm-queue-sec"
 };
-const _hoisted_133 = { class: "strm-queue-item is-busy" };
-const _hoisted_134 = {
+const _hoisted_154 = { class: "strm-queue-item is-busy" };
+const _hoisted_155 = {
   key: 1,
   class: "strm-queue-sec"
 };
-const _hoisted_135 = { class: "strm-queue-sec-title" };
-const _hoisted_136 = ["onClick"];
-const _hoisted_137 = {
+const _hoisted_156 = { class: "strm-queue-sec-title" };
+const _hoisted_157 = ["onClick"];
+const _hoisted_158 = {
   key: 2,
   class: "strm-queue-sec"
 };
-const _hoisted_138 = {
+const _hoisted_159 = {
   key: 3,
   class: "strm-empty"
 };
-const _hoisted_139 = { class: "strm-queue-actions" };
-const _hoisted_140 = ["disabled"];
-const _hoisted_141 = ["disabled"];
+const _hoisted_160 = { class: "strm-queue-actions" };
+const _hoisted_161 = ["disabled"];
+const _hoisted_162 = ["disabled"];
 
 const {computed,nextTick,onBeforeUnmount,onMounted,reactive,ref,watch} = await importShared('vue');
 
@@ -346,6 +379,39 @@ const current = ref(null);
 const detail = ref(null);
 const seasonKey = ref('');
 const selected = ref(new Set());
+
+const nfo = ref({ enabled: false, retry_hours: 12, total: 0, items: [] });
+const nfoLoading = ref(false);
+const nfoBusy = ref(false);
+const nfoQuery = ref('');
+const nfoPage = ref(1);
+const nfoFiltered = computed(() => (nfo.value.items || []).filter(item =>
+  !nfoQuery.value || item.path.toLowerCase().includes(nfoQuery.value.toLowerCase())));
+const nfoPageCount = computed(() => Math.max(1, Math.ceil(nfoFiltered.value.length / 15)));
+const nfoVisible = computed(() => nfoFiltered.value.slice((nfoPage.value - 1) * 15, nfoPage.value * 15));
+watch(nfoQuery, () => { nfoPage.value = 1; });
+const nfoFieldLabels = { plot: '简介', mpaa: '分级', title: '标题', originaltitle: '原名', year: '年份',
+  premiered: '首映日期', runtime: '时长', outline: '概要', tagline: '标语', rating: '评分', votes: '评分人数',
+  genre: '类型', director: '导演', credits: '编剧', studio: '制片厂', country: '国家', actor: '演员',
+  showtitle: '剧名', season: '季号', episode: '集号', aired: '播出日期' };
+async function loadNfo() {
+  nfoLoading.value = true;
+  try {
+    nfo.value = unwrap(await apiCall('get', '/nfo/pending')) || nfo.value;
+    nfoPage.value = Math.min(nfoPage.value, nfoPageCount.value);
+  } catch (failure) { error.value = failure?.message || '读取待补全列表失败'; }
+  finally { nfoLoading.value = false; }
+}
+async function runNfo(action) {
+  nfoBusy.value = true;
+  try {
+    const data = unwrap(await apiCall('post', '/nfo/' + action, {})) || {};
+    notice.value = action === 'scan' ? 'NFO 检测任务已入队' : '已加入 ' + (data.queued || 0) + ' 个待补全任务';
+    await loadQueue();
+    await loadNfo();
+  } catch (failure) { error.value = failure?.message || 'NFO 任务入队失败'; }
+  finally { nfoBusy.value = false; }
+}
 
 const records = ref([]);
 const recordsLoading = ref(false);
@@ -761,6 +827,8 @@ function selectSubCat(child) {
 
 /** 队列项类型 → 中文标签。 */
 function kindLabel(kind) {
+  if (kind === 'nfo') return 'NFO 补全'
+  if (kind === 'nfo_scan') return 'NFO 检测'
   if (kind === 'scan') return '扫描'
   if (kind === 'dir') return '目录'
   return '单集'
@@ -797,6 +865,7 @@ async function loadAll(force = true, silent = false) {
         closeDetail();
       }
     }
+    await loadNfo();
     lastRefreshed.value = new Date();
   } catch (loadError) {
     error.value = loadError?.message || '加载媒体清单失败';
@@ -912,7 +981,8 @@ function closeDetail() {
 /** 切换视图；进入记录页时按需拉取记录。 */
 async function switchView(next) {
   view.value = next;
-  await loadRecords();
+  if (next === 'records') await loadRecords();
+  if (next === 'pending') await loadNfo();
 }
 
 function toggleRow(path) {
@@ -1183,7 +1253,7 @@ return (_ctx, _cache) => {
             size: 23
           })
         ]),
-        _cache[29] || (_cache[29] = _createElementVNode("div", null, [
+        _cache[36] || (_cache[36] = _createElementVNode("div", null, [
           _createElementVNode("strong", null, [
             _createTextVNode(" STRM "),
             _createElementVNode("span", null, "Scraper")
@@ -1198,7 +1268,7 @@ return (_ctx, _cache) => {
             size: 17
           })
         ]),
-        _cache[30] || (_cache[30] = _createElementVNode("span", null, [
+        _cache[37] || (_cache[37] = _createElementVNode("span", null, [
           _createTextVNode(" 我的媒体空间 "),
           _createElementVNode("small", null, "STRM 媒体管理")
         ], -1)),
@@ -1206,12 +1276,12 @@ return (_ctx, _cache) => {
           class: _normalizeClass(["strm-online-dot", { off: !overview.value.monitoring }])
         }, null, 2)
       ]),
-      _cache[38] || (_cache[38] = _createElementVNode("div", { class: "strm-side-label" }, "媒体管理", -1)),
+      _cache[46] || (_cache[46] = _createElementVNode("div", { class: "strm-side-label" }, "媒体管理", -1)),
       _createElementVNode("nav", _hoisted_6, [
         _createElementVNode("button", {
           class: _normalizeClass([
             'strm-sopt',
-            view.value !== 'records' && typeFilter.value === 'all' && !subFilters.value.length && 'on',
+            (view.value === 'grid' || view.value === 'detail') && typeFilter.value === 'all' && !subFilters.value.length && 'on',
           ]),
           onClick: selectAllMedia
         }, [
@@ -1219,7 +1289,7 @@ return (_ctx, _cache) => {
             name: "library",
             size: 18
           }),
-          _cache[31] || (_cache[31] = _createElementVNode("span", null, "全部媒体", -1)),
+          _cache[38] || (_cache[38] = _createElementVNode("span", null, "全部媒体", -1)),
           _createElementVNode("em", null, _toDisplayString(counts.value.all), 1)
         ], 2),
         (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(TYPE_TABS.slice(1), (type) => {
@@ -1227,7 +1297,7 @@ return (_ctx, _cache) => {
             key: type.key,
             class: _normalizeClass([
             'strm-sopt',
-            view.value !== 'records' && typeFilter.value === type.key && !subFilters.value.length && 'on',
+            (view.value === 'grid' || view.value === 'detail') && typeFilter.value === type.key && !subFilters.value.length && 'on',
           ]),
             onClick: $event => (selectTypeOnly(type.key))
           }, [
@@ -1240,14 +1310,25 @@ return (_ctx, _cache) => {
           ], 10, _hoisted_7))
         }), 128)),
         _createElementVNode("button", {
+          class: _normalizeClass(['strm-sopt', view.value === 'pending' && 'on']),
+          onClick: _cache[0] || (_cache[0] = $event => (switchView('pending')))
+        }, [
+          _createVNode(StrmIcon, {
+            name: "sparkles",
+            size: 18
+          }),
+          _cache[39] || (_cache[39] = _createElementVNode("span", null, "NFO 待补全", -1)),
+          _createElementVNode("em", null, _toDisplayString(nfo.value.total), 1)
+        ], 2),
+        _createElementVNode("button", {
           class: _normalizeClass(['strm-sopt', view.value === 'records' && 'on']),
-          onClick: _cache[0] || (_cache[0] = $event => (switchView('records')))
+          onClick: _cache[1] || (_cache[1] = $event => (switchView('records')))
         }, [
           _createVNode(StrmIcon, {
             name: "history",
             size: 18
           }),
-          _cache[32] || (_cache[32] = _createElementVNode("span", null, "刮削记录", -1)),
+          _cache[40] || (_cache[40] = _createElementVNode("span", null, "刮削记录", -1)),
           _createVNode(StrmIcon, {
             name: "chevron",
             size: 14,
@@ -1255,9 +1336,9 @@ return (_ctx, _cache) => {
           })
         ], 2)
       ]),
-      _cache[39] || (_cache[39] = _createElementVNode("div", { class: "strm-side-divider" }, null, -1)),
+      _cache[47] || (_cache[47] = _createElementVNode("div", { class: "strm-side-divider" }, null, -1)),
       _createElementVNode("div", _hoisted_8, [
-        _cache[33] || (_cache[33] = _createTextVNode(" 媒体分类 ", -1)),
+        _cache[41] || (_cache[41] = _createTextVNode(" 媒体分类 ", -1)),
         _createElementVNode("span", null, _toDisplayString(sidebarGroups.value.reduce((sum, group) => sum + group.children.length, 0)), 1)
       ]),
       _createElementVNode("nav", _hoisted_9, [
@@ -1300,7 +1381,7 @@ return (_ctx, _cache) => {
                   class: _normalizeClass(['strm-sopt', 'is-child', subFilters.value.includes(group.loose.key) && 'on']),
                   onClick: $event => (selectSubCat(group.loose))
                 }, [
-                  _cache[34] || (_cache[34] = _createElementVNode("i", { class: "strm-category-dot" }, null, -1)),
+                  _cache[42] || (_cache[42] = _createElementVNode("i", { class: "strm-category-dot" }, null, -1)),
                   _createElementVNode("span", null, _toDisplayString(group.loose.name), 1),
                   _createElementVNode("em", null, _toDisplayString(group.loose[group.type] || 0), 1)
                 ], 10, _hoisted_13))
@@ -1341,11 +1422,11 @@ return (_ctx, _cache) => {
                 name: "settings",
                 size: 18
               }),
-              _cache[35] || (_cache[35] = _createElementVNode("span", null, "插件设置", -1)),
-              _cache[36] || (_cache[36] = _createElementVNode("span", { class: "strm-settings-arrow" }, "↗", -1))
+              _cache[43] || (_cache[43] = _createElementVNode("span", null, "插件设置", -1)),
+              _cache[44] || (_cache[44] = _createElementVNode("span", { class: "strm-settings-arrow" }, "↗", -1))
             ]))
           : _createCommentVNode("", true),
-        _cache[37] || (_cache[37] = _createElementVNode("div", { class: "strm-side-caption" }, [
+        _cache[45] || (_cache[45] = _createElementVNode("div", { class: "strm-side-caption" }, [
           _createTextVNode(" STRM SCRAPER "),
           _createElementVNode("span", null, "MoviePilot 插件")
         ], -1))
@@ -1361,9 +1442,9 @@ return (_ctx, _cache) => {
             name: "folder",
             size: 16
           }),
-          _cache[40] || (_cache[40] = _createElementVNode("span", null, "我的媒体空间", -1)),
-          _cache[41] || (_cache[41] = _createElementVNode("span", { class: "strm-crumb-slash" }, "/", -1)),
-          _createElementVNode("b", null, _toDisplayString(view.value === 'records' ? '刮削记录' : view.value === 'detail' ? '媒体详情' : '媒体库'), 1)
+          _cache[48] || (_cache[48] = _createElementVNode("span", null, "我的媒体空间", -1)),
+          _cache[49] || (_cache[49] = _createElementVNode("span", { class: "strm-crumb-slash" }, "/", -1)),
+          _createElementVNode("b", null, _toDisplayString(view.value === 'pending' ? 'NFO 待补全' : view.value === 'records' ? '刮削记录' : view.value === 'detail' ? '媒体详情' : '媒体库'), 1)
         ]),
         _createElementVNode("div", _hoisted_21, [
           _createElementVNode("span", {
@@ -1377,18 +1458,18 @@ return (_ctx, _cache) => {
           _createElementVNode("button", {
             class: _normalizeClass(['strm-queue-trigger', busy.value && 'is-busy']),
             "aria-expanded": queuePanelOpen.value,
-            onClick: _cache[1] || (_cache[1] = $event => (queuePanelOpen.value = !queuePanelOpen.value))
+            onClick: _cache[2] || (_cache[2] = $event => (queuePanelOpen.value = !queuePanelOpen.value))
           }, [
             _createVNode(StrmIcon, {
               name: "queue",
               size: 18
             }),
-            _cache[42] || (_cache[42] = _createElementVNode("span", null, "任务队列", -1)),
+            _cache[50] || (_cache[50] = _createElementVNode("span", null, "任务队列", -1)),
             (busy.value)
               ? (_openBlock(), _createElementBlock("b", _hoisted_23, _toDisplayString((queue.value.queued_total || 0) + (queue.value.running ? 1 : 0)), 1))
               : _createCommentVNode("", true)
           ], 10, _hoisted_22),
-          _cache[43] || (_cache[43] = _createElementVNode("span", { class: "strm-head-divider" }, null, -1)),
+          _cache[51] || (_cache[51] = _createElementVNode("span", { class: "strm-head-divider" }, null, -1)),
           (props.show_switch)
             ? (_openBlock(), _createElementBlock("button", {
                 key: 0,
@@ -1407,7 +1488,7 @@ return (_ctx, _cache) => {
             class: "strm-icon-btn strm-close",
             title: "关闭",
             "aria-label": "关闭",
-            onClick: _cache[2] || (_cache[2] = $event => (emit('close')))
+            onClick: _cache[3] || (_cache[3] = $event => (emit('close')))
           }, [
             _createVNode(StrmIcon, {
               name: "close",
@@ -1425,8 +1506,12 @@ return (_ctx, _cache) => {
           }, _toDisplayString(type.label), 11, _hoisted_25)
         }), 64)),
         _createElementVNode("button", {
+          class: _normalizeClass({ active: view.value === 'pending' }),
+          onClick: _cache[4] || (_cache[4] = $event => (switchView('pending')))
+        }, "待补全 " + _toDisplayString(nfo.value.total), 3),
+        _createElementVNode("button", {
           class: _normalizeClass({ active: view.value === 'records' }),
-          onClick: _cache[3] || (_cache[3] = $event => (switchView('records')))
+          onClick: _cache[5] || (_cache[5] = $event => (switchView('records')))
         }, " 刮削记录 ", 2)
       ]),
       _createElementVNode("div", {
@@ -1442,7 +1527,7 @@ return (_ctx, _cache) => {
               _createElementVNode("button", {
                 class: "strm-icon-btn",
                 "aria-label": "关闭提示",
-                onClick: _cache[4] || (_cache[4] = $event => (error.value = ''))
+                onClick: _cache[6] || (_cache[6] = $event => (error.value = ''))
               }, [
                 _createVNode(StrmIcon, {
                   name: "close",
@@ -1460,7 +1545,7 @@ return (_ctx, _cache) => {
                 _createElementVNode("button", {
                   class: "strm-icon-btn",
                   "aria-label": "关闭提示",
-                  onClick: _cache[5] || (_cache[5] = $event => (notice.value = ''))
+                  onClick: _cache[7] || (_cache[7] = $event => (notice.value = ''))
                 }, [
                   _createVNode(StrmIcon, {
                     name: "close",
@@ -1472,7 +1557,7 @@ return (_ctx, _cache) => {
         (view.value === 'grid')
           ? (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
               _createElementVNode("div", _hoisted_28, [
-                _cache[53] || (_cache[53] = _createElementVNode("div", null, [
+                _cache[61] || (_cache[61] = _createElementVNode("div", null, [
                   _createElementVNode("div", { class: "strm-eyebrow" }, "YOUR PERSONAL MEDIA LIBRARY"),
                   _createElementVNode("h1", null, [
                     _createTextVNode(" 媒体库 "),
@@ -1491,20 +1576,20 @@ return (_ctx, _cache) => {
                       size: 16,
                       class: _normalizeClass({ 'strm-spinning': loading.value })
                     }, null, 8, ["class"]),
-                    _cache[44] || (_cache[44] = _createTextVNode(" 刷新媒体 ", -1))
+                    _cache[52] || (_cache[52] = _createTextVNode(" 刷新媒体 ", -1))
                   ], 8, _hoisted_30),
                   _createElementVNode("div", _hoisted_31, [
                     _createElementVNode("button", {
                       class: "strm-btn",
                       disabled: busy.value,
                       "aria-expanded": scanMenu.value,
-                      onClick: _cache[6] || (_cache[6] = $event => (scanMenu.value = !scanMenu.value))
+                      onClick: _cache[8] || (_cache[8] = $event => (scanMenu.value = !scanMenu.value))
                     }, [
                       _createVNode(StrmIcon, {
                         name: "sparkles",
                         size: 17
                       }),
-                      _cache[45] || (_cache[45] = _createTextVNode(" 开始扫描 ", -1)),
+                      _cache[53] || (_cache[53] = _createTextVNode(" 开始扫描 ", -1)),
                       _createVNode(StrmIcon, {
                         name: "chevron",
                         size: 15
@@ -1515,55 +1600,55 @@ return (_ctx, _cache) => {
                           _createElementVNode("button", {
                             class: "strm-menu-dismiss",
                             "aria-label": "关闭扫描菜单",
-                            onClick: _cache[7] || (_cache[7] = $event => (scanMenu.value = false))
+                            onClick: _cache[9] || (_cache[9] = $event => (scanMenu.value = false))
                           }),
                           _createElementVNode("div", _hoisted_33, [
-                            _cache[52] || (_cache[52] = _createElementVNode("span", { class: "strm-menu-label" }, "扫描所有监控目录", -1)),
+                            _cache[60] || (_cache[60] = _createElementVNode("span", { class: "strm-menu-label" }, "扫描所有监控目录", -1)),
                             _createElementVNode("button", {
-                              onClick: _cache[8] || (_cache[8] = $event => (runScan(false)))
+                              onClick: _cache[10] || (_cache[10] = $event => (runScan(false)))
                             }, [
                               _createVNode(StrmIcon, {
                                 name: "checkCircle",
                                 size: 17
                               }),
-                              _cache[46] || (_cache[46] = _createElementVNode("span", null, [
+                              _cache[54] || (_cache[54] = _createElementVNode("span", null, [
                                 _createElementVNode("b", null, "仅补缺失"),
                                 _createElementVNode("em", null, "保留已有资料，补全未刮削媒体")
                               ], -1))
                             ]),
                             _createElementVNode("button", {
-                              onClick: _cache[9] || (_cache[9] = $event => (runScopedScan('incremental')))
+                              onClick: _cache[11] || (_cache[11] = $event => (runScopedScan('incremental')))
                             }, [
                               _createVNode(StrmIcon, {
                                 name: "activity",
                                 size: 17
                               }),
-                              _cache[47] || (_cache[47] = _createElementVNode("span", null, [
+                              _cache[55] || (_cache[55] = _createElementVNode("span", null, [
                                 _createElementVNode("b", null, "增量扫描"),
                                 _createElementVNode("em", null, "只处理新增和未刮削的目录")
                               ], -1))
                             ]),
                             _createElementVNode("button", {
-                              onClick: _cache[10] || (_cache[10] = $event => (runScopedScan('unscraped')))
+                              onClick: _cache[12] || (_cache[12] = $event => (runScopedScan('unscraped')))
                             }, [
                               _createVNode(StrmIcon, {
                                 name: "search",
                                 size: 17
                               }),
-                              _cache[48] || (_cache[48] = _createElementVNode("span", null, [
+                              _cache[56] || (_cache[56] = _createElementVNode("span", null, [
                                 _createElementVNode("b", null, "补漏扫描"),
                                 _createElementVNode("em", null, "重新检查尚未完成的媒体")
                               ], -1))
                             ]),
                             _createElementVNode("button", {
                               class: "strm-scan-overwrite",
-                              onClick: _cache[11] || (_cache[11] = $event => (runScan(true)))
+                              onClick: _cache[13] || (_cache[13] = $event => (runScan(true)))
                             }, [
                               _createVNode(StrmIcon, {
                                 name: "refresh",
                                 size: 17
                               }),
-                              _cache[49] || (_cache[49] = _createElementVNode("span", null, [
+                              _cache[57] || (_cache[57] = _createElementVNode("span", null, [
                                 _createElementVNode("b", null, "覆盖重刮"),
                                 _createElementVNode("em", null, "重新下载全部 NFO 与图片")
                               ], -1))
@@ -1572,15 +1657,15 @@ return (_ctx, _cache) => {
                               ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
                                   _createElementVNode("span", _hoisted_34, " 当前分类：" + _toDisplayString(activeSubs.value.map((sub) => sub.label).join('、')), 1),
                                   _createElementVNode("button", {
-                                    onClick: _cache[12] || (_cache[12] = $event => (runScan(false, true)))
-                                  }, [...(_cache[50] || (_cache[50] = [
+                                    onClick: _cache[14] || (_cache[14] = $event => (runScan(false, true)))
+                                  }, [...(_cache[58] || (_cache[58] = [
                                     _createElementVNode("span", null, [
                                       _createElementVNode("b", null, "补全当前分类")
                                     ], -1)
                                   ]))]),
                                   _createElementVNode("button", {
-                                    onClick: _cache[13] || (_cache[13] = $event => (runScan(true, true)))
-                                  }, [...(_cache[51] || (_cache[51] = [
+                                    onClick: _cache[15] || (_cache[15] = $event => (runScan(true, true)))
+                                  }, [...(_cache[59] || (_cache[59] = [
                                     _createElementVNode("span", null, [
                                       _createElementVNode("b", null, "覆盖重刮当前分类")
                                     ], -1)
@@ -1612,11 +1697,11 @@ return (_ctx, _cache) => {
                     ]),
                     _createElementVNode("div", _hoisted_39, [
                       _createTextVNode(_toDisplayString(statusCounts.value[sf.key]) + " ", 1),
-                      _cache[54] || (_cache[54] = _createElementVNode("small", null, "项媒体", -1))
+                      _cache[62] || (_cache[62] = _createElementVNode("small", null, "项媒体", -1))
                     ]),
                     _createElementVNode("div", _hoisted_40, [
                       _createElementVNode("span", null, [
-                        _cache[55] || (_cache[55] = _createElementVNode("i", null, null, -1)),
+                        _cache[63] || (_cache[63] = _createElementVNode("i", null, null, -1)),
                         _createTextVNode(" " + _toDisplayString(sf.hint), 1)
                       ]),
                       _createVNode(StrmIcon, {
@@ -1635,7 +1720,7 @@ return (_ctx, _cache) => {
                     ? (_openBlock(), _createElementBlock("button", {
                         key: 0,
                         class: "strm-filter-chip",
-                        onClick: _cache[14] || (_cache[14] = $event => (statusFilter.value = 'all'))
+                        onClick: _cache[16] || (_cache[16] = $event => (statusFilter.value = 'all'))
                       }, [
                         _createTextVNode(_toDisplayString(_unref(STATUS_LABELS)[statusFilter.value]) + " ", 1),
                         _createVNode(StrmIcon, {
@@ -1651,9 +1736,9 @@ return (_ctx, _cache) => {
                         _createElementVNode("select", {
                           value: subFilters.value[0] || '',
                           "aria-label": "媒体分类",
-                          onChange: _cache[15] || (_cache[15] = $event => (selectMobileCategory($event.target.value)))
+                          onChange: _cache[17] || (_cache[17] = $event => (selectMobileCategory($event.target.value)))
                         }, [
-                          _cache[56] || (_cache[56] = _createElementVNode("option", { value: "" }, "全部分类", -1)),
+                          _cache[64] || (_cache[64] = _createElementVNode("option", { value: "" }, "全部分类", -1)),
                           (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(mobileCategories.value, (category) => {
                             return (_openBlock(), _createElementBlock("option", {
                               key: category.key,
@@ -1668,7 +1753,7 @@ return (_ctx, _cache) => {
                       ]))
                     : _createCommentVNode("", true),
                   _createElementVNode("span", _hoisted_47, [
-                    _cache[57] || (_cache[57] = _createElementVNode("i", null, null, -1)),
+                    _cache[65] || (_cache[65] = _createElementVNode("i", null, null, -1)),
                     _createTextVNode(" " + _toDisplayString(refreshedLabel.value) + " 更新 ", 1)
                   ])
                 ])
@@ -1680,7 +1765,7 @@ return (_ctx, _cache) => {
                     size: 18
                   }),
                   _withDirectives(_createElementVNode("input", {
-                    "onUpdate:modelValue": _cache[16] || (_cache[16] = $event => ((keyword).value = $event)),
+                    "onUpdate:modelValue": _cache[18] || (_cache[18] = $event => ((keyword).value = $event)),
                     class: "strm-search",
                     type: "search",
                     "aria-label": "搜索媒体",
@@ -1688,7 +1773,7 @@ return (_ctx, _cache) => {
                   }, null, 512), [
                     [_vModelText, keyword.value]
                   ]),
-                  _cache[58] || (_cache[58] = _createElementVNode("span", { class: "strm-search-key" }, "搜索", -1))
+                  _cache[66] || (_cache[66] = _createElementVNode("span", { class: "strm-search-key" }, "搜索", -1))
                 ]),
                 _createElementVNode("div", _hoisted_50, [
                   _createElementVNode("label", _hoisted_51, [
@@ -1697,9 +1782,9 @@ return (_ctx, _cache) => {
                       size: 17
                     }),
                     _withDirectives(_createElementVNode("select", {
-                      "onUpdate:modelValue": _cache[17] || (_cache[17] = $event => ((sortBy).value = $event)),
+                      "onUpdate:modelValue": _cache[19] || (_cache[19] = $event => ((sortBy).value = $event)),
                       "aria-label": "媒体排序"
-                    }, [...(_cache[59] || (_cache[59] = [
+                    }, [...(_cache[67] || (_cache[67] = [
                       _createElementVNode("option", { value: "recent" }, "最近更新", -1),
                       _createElementVNode("option", { value: "title" }, "名称排序", -1),
                       _createElementVNode("option", { value: "scraped" }, "最近刮削", -1)
@@ -1717,7 +1802,7 @@ return (_ctx, _cache) => {
                       "aria-pressed": displayMode.value === 'poster',
                       title: "海报视图",
                       "aria-label": "海报视图",
-                      onClick: _cache[18] || (_cache[18] = $event => (displayMode.value = 'poster'))
+                      onClick: _cache[20] || (_cache[20] = $event => (displayMode.value = 'poster'))
                     }, [
                       _createVNode(StrmIcon, {
                         name: "grid",
@@ -1729,7 +1814,7 @@ return (_ctx, _cache) => {
                       "aria-pressed": displayMode.value === 'list',
                       title: "列表视图",
                       "aria-label": "列表视图",
-                      onClick: _cache[19] || (_cache[19] = $event => (displayMode.value = 'list'))
+                      onClick: _cache[21] || (_cache[21] = $event => (displayMode.value = 'list'))
                     }, [
                       _createVNode(StrmIcon, {
                         name: "list",
@@ -1746,7 +1831,7 @@ return (_ctx, _cache) => {
                         return _createElementVNode("div", {
                           key: n,
                           class: "strm-skel"
-                        }, [...(_cache[60] || (_cache[60] = [
+                        }, [...(_cache[68] || (_cache[68] = [
                           _createElementVNode("div", { class: "strm-skel-poster" }, null, -1),
                           _createElementVNode("div", { class: "strm-skel-line" }, null, -1),
                           _createElementVNode("div", { class: "strm-skel-line is-short" }, null, -1)
@@ -1761,8 +1846,8 @@ return (_ctx, _cache) => {
                             size: 32
                           })
                         ]),
-                        _cache[61] || (_cache[61] = _createElementVNode("h3", null, "收藏，从这里开始", -1)),
-                        _cache[62] || (_cache[62] = _createElementVNode("p", null, "将 .strm 文件放入监控目录，然后刷新媒体库。", -1)),
+                        _cache[69] || (_cache[69] = _createElementVNode("h3", null, "收藏，从这里开始", -1)),
+                        _cache[70] || (_cache[70] = _createElementVNode("p", null, "将 .strm 文件放入监控目录，然后刷新媒体库。", -1)),
                         _createElementVNode("button", {
                           class: "strm-btn ghost",
                           onClick: refreshAll
@@ -1776,8 +1861,8 @@ return (_ctx, _cache) => {
                               size: 32
                             })
                           ]),
-                          _cache[63] || (_cache[63] = _createElementVNode("h3", null, "没有找到匹配的媒体", -1)),
-                          _cache[64] || (_cache[64] = _createElementVNode("p", null, "试试其他关键词，或清除当前筛选。", -1)),
+                          _cache[71] || (_cache[71] = _createElementVNode("h3", null, "没有找到匹配的媒体", -1)),
+                          _cache[72] || (_cache[72] = _createElementVNode("p", null, "试试其他关键词，或清除当前筛选。", -1)),
                           _createElementVNode("button", {
                             class: "strm-btn ghost",
                             onClick: resetFilters
@@ -1873,7 +1958,7 @@ return (_ctx, _cache) => {
                                 ]),
                                 _createElementVNode("div", _hoisted_72, [
                                   _createElementVNode("span", null, _toDisplayString(subLabel(item) || item.category || _unref(typeLabel)(item.type)), 1),
-                                  _cache[65] || (_cache[65] = _createElementVNode("i", null, null, -1)),
+                                  _cache[73] || (_cache[73] = _createElementVNode("i", null, null, -1)),
                                   _createTextVNode(" " + _toDisplayString(fileSummary(item)), 1)
                                 ]),
                                 (displayMode.value === 'list')
@@ -1895,7 +1980,7 @@ return (_ctx, _cache) => {
               _createElementVNode("footer", _hoisted_75, [
                 _createElementVNode("span", null, [
                   _createTextVNode(" 共 " + _toDisplayString(items.value.length) + " 项媒体 ", 1),
-                  _cache[66] || (_cache[66] = _createElementVNode("span", { class: "strm-footer-dot" }, "·", -1)),
+                  _cache[74] || (_cache[74] = _createElementVNode("span", { class: "strm-footer-dot" }, "·", -1)),
                   _createTextVNode(" 当前显示 " + _toDisplayString(visibleItems.value.length) + " 项 ", 1)
                 ]),
                 _createElementVNode("span", null, [
@@ -1903,7 +1988,7 @@ return (_ctx, _cache) => {
                     name: "checkCircle",
                     size: 13
                   }),
-                  _cache[67] || (_cache[67] = _createTextVNode(" 媒体资料，由你掌控 ", -1))
+                  _cache[75] || (_cache[75] = _createTextVNode(" 媒体资料，由你掌控 ", -1))
                 ])
               ])
             ], 64))
@@ -1919,11 +2004,11 @@ return (_ctx, _cache) => {
                         "aria-hidden": "true"
                       }, null, 8, _hoisted_78))
                     : _createCommentVNode("", true),
-                  _cache[73] || (_cache[73] = _createElementVNode("span", { class: "strm-dhero-scrim" }, null, -1)),
+                  _cache[81] || (_cache[81] = _createElementVNode("span", { class: "strm-dhero-scrim" }, null, -1)),
                   _createElementVNode("button", {
                     class: "strm-back",
                     onClick: closeDetail
-                  }, [...(_cache[68] || (_cache[68] = [
+                  }, [...(_cache[76] || (_cache[76] = [
                     _createElementVNode("span", { class: "strm-back-arrow" }, "←", -1),
                     _createTextVNode(" 返回媒体库 ", -1)
                   ]))]),
@@ -1938,7 +2023,7 @@ return (_ctx, _cache) => {
                             class: "strm-poster-img",
                             src: _unref(coverUrl)(props.api, props.pluginId, current.value),
                             alt: current.value.title,
-                            onError: _cache[20] || (_cache[20] = $event => (markPosterFailed(current.value.path)))
+                            onError: _cache[22] || (_cache[22] = $event => (markPosterFailed(current.value.path)))
                           }, null, 40, _hoisted_80))
                         : _createCommentVNode("", true)
                     ], 4),
@@ -1958,7 +2043,7 @@ return (_ctx, _cache) => {
                           class: _normalizeClass(['strm-tag', statusTagClass(displayStatus(current.value))]),
                           title: _unref(STATUS_LABELS)[displayStatus(current.value)]
                         }, [
-                          _cache[69] || (_cache[69] = _createElementVNode("i", { class: "strm-status-dot" }, null, -1)),
+                          _cache[77] || (_cache[77] = _createElementVNode("i", { class: "strm-status-dot" }, null, -1)),
                           _createTextVNode(" " + _toDisplayString(_unref(STATUS_LABELS)[displayStatus(current.value)]), 1)
                         ], 10, _hoisted_85),
                         (displayStatus(current.value) === 'failed' && current.value.error_code)
@@ -1971,12 +2056,12 @@ return (_ctx, _cache) => {
                       ]),
                       _createElementVNode("div", _hoisted_87, [
                         _createElementVNode("span", null, [
-                          _cache[70] || (_cache[70] = _createElementVNode("b", null, "文件更新", -1)),
+                          _cache[78] || (_cache[78] = _createElementVNode("b", null, "文件更新", -1)),
                           _createTextVNode(" " + _toDisplayString(_unref(formatDate)(current.value.last_file_change)), 1)
                         ]),
-                        _cache[72] || (_cache[72] = _createElementVNode("span", { class: "strm-sep" }, "·", -1)),
+                        _cache[80] || (_cache[80] = _createElementVNode("span", { class: "strm-sep" }, "·", -1)),
                         _createElementVNode("span", null, [
-                          _cache[71] || (_cache[71] = _createElementVNode("b", null, "上次刮削", -1)),
+                          _cache[79] || (_cache[79] = _createElementVNode("b", null, "上次刮削", -1)),
                           _createTextVNode(" " + _toDisplayString(_unref(statusOf)(current.value) === 'pending' ? '尚未刮削' : _unref(formatTime)(current.value.last_scrape)), 1)
                         ])
                       ]),
@@ -1996,7 +2081,7 @@ return (_ctx, _cache) => {
                 ]),
                 (current.value.type === 'tv')
                   ? (_openBlock(), _createElementBlock("div", _hoisted_91, [
-                      _cache[74] || (_cache[74] = _createElementVNode("span", { class: "strm-season-label" }, "SEASON", -1)),
+                      _cache[82] || (_cache[82] = _createElementVNode("span", { class: "strm-season-label" }, "SEASON", -1)),
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(seasons.value, (season) => {
                         return (_openBlock(), _createElementBlock("button", {
                           key: season.no,
@@ -2023,12 +2108,12 @@ return (_ctx, _cache) => {
                     onClick: clearSelection
                   }, "清空"),
                   _createElementVNode("span", _hoisted_94, [
-                    _cache[76] || (_cache[76] = _createTextVNode(" 共 ", -1)),
+                    _cache[84] || (_cache[84] = _createTextVNode(" 共 ", -1)),
                     _createElementVNode("b", null, _toDisplayString(rows.value.length), 1),
-                    _cache[77] || (_cache[77] = _createTextVNode(" 项 ", -1)),
+                    _cache[85] || (_cache[85] = _createTextVNode(" 项 ", -1)),
                     (selectedRows.value.length)
                       ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
-                          _cache[75] || (_cache[75] = _createTextVNode(" · 已选 ", -1)),
+                          _cache[83] || (_cache[83] = _createTextVNode(" · 已选 ", -1)),
                           _createElementVNode("b", null, _toDisplayString(selectedRows.value.length), 1)
                         ], 64))
                       : _createCommentVNode("", true)
@@ -2047,7 +2132,7 @@ return (_ctx, _cache) => {
                   selected.value.has(row.path) && 'is-selected',
                 ])
                     }, [
-                      _cache[79] || (_cache[79] = _createElementVNode("span", { class: "strm-row-bar" }, null, -1)),
+                      _cache[87] || (_cache[87] = _createElementVNode("span", { class: "strm-row-bar" }, null, -1)),
                       _createElementVNode("input", {
                         type: "checkbox",
                         "aria-label": '选择 ' + row.name,
@@ -2066,7 +2151,7 @@ return (_ctx, _cache) => {
                         class: _normalizeClass(['strm-row-state', `is-${_unref(statusClass)(displayStatus(row))}`]),
                         title: row.error_message || _unref(STATUS_LABELS)[displayStatus(row)]
                       }, [
-                        _cache[78] || (_cache[78] = _createElementVNode("i", null, null, -1)),
+                        _cache[86] || (_cache[86] = _createElementVNode("i", null, null, -1)),
                         _createTextVNode(" " + _toDisplayString(_unref(STATUS_LABELS)[displayStatus(row)]), 1)
                       ], 10, _hoisted_102),
                       _createElementVNode("button", {
@@ -2080,9 +2165,9 @@ return (_ctx, _cache) => {
                 ]),
                 _createElementVNode("div", _hoisted_104, [
                   _createElementVNode("span", _hoisted_105, [
-                    _cache[80] || (_cache[80] = _createTextVNode(" 已选 ", -1)),
+                    _cache[88] || (_cache[88] = _createTextVNode(" 已选 ", -1)),
                     _createElementVNode("b", null, _toDisplayString(selectedRows.value.length), 1),
-                    _cache[81] || (_cache[81] = _createTextVNode(" 项 ", -1))
+                    _cache[89] || (_cache[89] = _createTextVNode(" 项 ", -1))
                   ]),
                   _createElementVNode("div", _hoisted_106, [
                     _createElementVNode("button", {
@@ -2093,159 +2178,267 @@ return (_ctx, _cache) => {
                   ])
                 ])
               ]))
-            : (view.value === 'records')
+            : (view.value === 'pending')
               ? (_openBlock(), _createElementBlock(_Fragment, { key: 4 }, [
                   _createElementVNode("div", _hoisted_108, [
-                    _createElementVNode("span", _hoisted_109, [
-                      _cache[82] || (_cache[82] = _createTextVNode(" 最近 ", -1)),
-                      _createElementVNode("b", null, _toDisplayString(records.value.length), 1),
-                      _cache[83] || (_cache[83] = _createTextVNode(" 条 ", -1))
+                    _createElementVNode("div", null, [
+                      _cache[91] || (_cache[91] = _createElementVNode("span", { class: "strm-eyebrow" }, "NFO COMPLETION", -1)),
+                      _createElementVNode("h2", null, [
+                        _cache[90] || (_cache[90] = _createTextVNode("待补全列表 ", -1)),
+                        _createElementVNode("small", null, _toDisplayString(nfo.value.total), 1)
+                      ])
                     ]),
-                    _createElementVNode("div", _hoisted_110, [
+                    _createElementVNode("div", _hoisted_109, [
                       _createElementVNode("button", {
                         class: "strm-btn ghost",
-                        disabled: recordsLoading.value,
-                        onClick: loadRecords
-                      }, " 刷新记录 ", 8, _hoisted_111),
+                        disabled: nfoLoading.value,
+                        onClick: loadNfo
+                      }, "刷新列表", 8, _hoisted_110),
                       _createElementVNode("button", {
                         class: "strm-btn ghost",
-                        disabled: !records.value.length,
-                        onClick: clearRecords
-                      }, " 清空记录 ", 8, _hoisted_112)
+                        disabled: !nfo.value.enabled || nfoBusy.value,
+                        onClick: _cache[23] || (_cache[23] = $event => (runNfo('scan')))
+                      }, "检测现有 NFO", 8, _hoisted_111),
+                      _createElementVNode("button", {
+                        class: "strm-btn",
+                        disabled: !nfo.value.enabled || !nfo.value.total || nfoBusy.value,
+                        onClick: _cache[24] || (_cache[24] = $event => (runNfo('retry')))
+                      }, "立即重试", 8, _hoisted_112)
                     ])
                   ]),
                   _createElementVNode("div", _hoisted_113, [
-                    _withDirectives(_createElementVNode("select", {
-                      "onUpdate:modelValue": _cache[21] || (_cache[21] = $event => ((recordFilter.success) = $event)),
-                      onChange: loadRecords
-                    }, [...(_cache[84] || (_cache[84] = [
-                      _createElementVNode("option", { value: "" }, "全部结果", -1),
-                      _createElementVNode("option", { value: "true" }, "仅成功", -1),
-                      _createElementVNode("option", { value: "false" }, "仅失败", -1)
-                    ]))], 544), [
-                      [_vModelSelect, recordFilter.success]
-                    ]),
-                    _withDirectives(_createElementVNode("select", {
-                      "onUpdate:modelValue": _cache[22] || (_cache[22] = $event => ((recordFilter.type) = $event)),
-                      onChange: loadRecords
-                    }, [...(_cache[85] || (_cache[85] = [
-                      _createElementVNode("option", { value: "" }, "全部类型", -1),
-                      _createElementVNode("option", { value: "dir" }, "目录", -1),
-                      _createElementVNode("option", { value: "file" }, "单集", -1)
-                    ]))], 544), [
-                      [_vModelSelect, recordFilter.type]
-                    ]),
-                    _withDirectives(_createElementVNode("select", {
-                      "onUpdate:modelValue": _cache[23] || (_cache[23] = $event => ((recordFilter.category) = $event)),
-                      onChange: loadRecords
-                    }, [
-                      _cache[86] || (_cache[86] = _createElementVNode("option", { value: "" }, "全部分类", -1)),
-                      (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(recordCategories.value, (cat) => {
-                        return (_openBlock(), _createElementBlock("option", {
-                          key: cat,
-                          value: cat
-                        }, _toDisplayString(cat), 9, _hoisted_114))
-                      }), 128))
-                    ], 544), [
-                      [_vModelSelect, recordFilter.category]
-                    ]),
-                    _withDirectives(_createElementVNode("input", {
-                      "onUpdate:modelValue": _cache[24] || (_cache[24] = $event => ((recordFilter.since) = $event)),
-                      type: "date",
-                      onChange: loadRecords,
-                      title: "起始日期"
-                    }, null, 544), [
-                      [_vModelText, recordFilter.since]
-                    ]),
-                    _cache[87] || (_cache[87] = _createElementVNode("span", { class: "strm-rec-filter-sep" }, "至", -1)),
-                    _withDirectives(_createElementVNode("input", {
-                      "onUpdate:modelValue": _cache[25] || (_cache[25] = $event => ((recordFilter.until) = $event)),
-                      type: "date",
-                      onChange: loadRecords,
-                      title: "结束日期"
-                    }, null, 544), [
-                      [_vModelText, recordFilter.until]
-                    ]),
-                    (hasRecordFilter.value)
-                      ? (_openBlock(), _createElementBlock("button", {
-                          key: 0,
-                          class: "strm-mini",
-                          onClick: resetRecordFilter
-                        }, " 重置 "))
-                      : _createCommentVNode("", true),
-                    _createElementVNode("button", {
-                      class: "strm-btn small ghost",
-                      disabled: !statusCounts.value.failed,
-                      onClick: retryFailed
-                    }, " 重试失败项（" + _toDisplayString(statusCounts.value.failed) + "） ", 9, _hoisted_115)
+                    _createVNode(StrmIcon, {
+                      name: "clock",
+                      size: 20
+                    }),
+                    (nfo.value.enabled)
+                      ? (_openBlock(), _createElementBlock("p", _hoisted_114, "每 " + _toDisplayString(nfo.value.retry_hours) + " 小时重试一次，每次只补仍缺的字段。记录会在重启后恢复，补齐后自动移出。", 1))
+                      : (_openBlock(), _createElementBlock("p", _hoisted_115, "补全已暂停，现有记录已保留。请在插件设置中开启“NFO 多源补全”。"))
                   ]),
-                  (recordsLoading.value)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_116, "正在读取记录…"))
-                    : (!records.value.length)
-                      ? (_openBlock(), _createElementBlock("div", _hoisted_117, [
-                          _createElementVNode("p", null, _toDisplayString(hasRecordFilter.value ? '没有符合筛选条件的记录' : '暂无刮削记录'), 1),
-                          (hasRecordFilter.value)
-                            ? (_openBlock(), _createElementBlock("button", {
-                                key: 0,
-                                class: "strm-mini",
-                                onClick: resetRecordFilter
-                              }, " 清除筛选 "))
-                            : _createCommentVNode("", true)
+                  _createElementVNode("label", _hoisted_116, [
+                    _createVNode(StrmIcon, {
+                      name: "search",
+                      size: 17
+                    }),
+                    _withDirectives(_createElementVNode("input", {
+                      "onUpdate:modelValue": _cache[25] || (_cache[25] = $event => ((nfoQuery).value = $event)),
+                      placeholder: "搜索 NFO 路径",
+                      "aria-label": "搜索 NFO 路径"
+                    }, null, 512), [
+                      [_vModelText, nfoQuery.value]
+                    ])
+                  ]),
+                  (nfoLoading.value)
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_117, "正在读取待补全列表…"))
+                    : (!nfoFiltered.value.length)
+                      ? (_openBlock(), _createElementBlock("div", _hoisted_118, [
+                          _createVNode(StrmIcon, {
+                            name: "checkCircle",
+                            size: 40
+                          }),
+                          _createElementVNode("h3", null, _toDisplayString(nfoQuery.value ? '没有匹配的路径' : '暂无待补全记录'), 1),
+                          _cache[92] || (_cache[92] = _createElementVNode("p", null, "多源仍无法补齐的 NFO 会显示在这里。", -1))
                         ]))
-                      : (_openBlock(), _createElementBlock("div", _hoisted_118, [
-                          (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(records.value, (record, index) => {
-                            return (_openBlock(), _createElementBlock("div", {
-                              key: `${record.time}-${index}`,
-                              class: _normalizeClass(['strm-rec', record.success ? 'is-ok' : 'is-fail'])
+                      : (_openBlock(), _createElementBlock("div", _hoisted_119, [
+                          (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(nfoVisible.value, (item) => {
+                            return (_openBlock(), _createElementBlock("article", {
+                              key: item.path,
+                              class: "strm-nfo-item"
                             }, [
-                              _cache[88] || (_cache[88] = _createElementVNode("span", { class: "strm-rec-dot" }, null, -1)),
-                              _createElementVNode("div", _hoisted_119, [
-                                _createElementVNode("div", _hoisted_120, [
-                                  _createElementVNode("span", {
-                                    class: "strm-rec-title",
-                                    title: record.target
-                                  }, _toDisplayString(record.title), 9, _hoisted_121),
-                                  (record.category)
-                                    ? (_openBlock(), _createElementBlock("span", _hoisted_122, _toDisplayString(record.category), 1))
-                                    : _createCommentVNode("", true),
-                                  (record.exists === false)
-                                    ? (_openBlock(), _createElementBlock("span", _hoisted_123, "目录已删除"))
-                                    : _createCommentVNode("", true),
-                                  (!record.success && record.error_code)
-                                    ? (_openBlock(), _createElementBlock("span", {
-                                        key: 2,
-                                        class: "strm-tag is-fail",
-                                        title: record.message
-                                      }, _toDisplayString(_unref(errorLabel)(record.error_code)), 9, _hoisted_124))
-                                    : _createCommentVNode("", true)
-                                ]),
-                                (record.message)
-                                  ? (_openBlock(), _createElementBlock("div", {
-                                      key: 0,
-                                      class: "strm-rec-msg",
-                                      title: record.message
-                                    }, _toDisplayString(record.message), 9, _hoisted_125))
-                                  : _createCommentVNode("", true)
+                              _createElementVNode("div", _hoisted_120, [
+                                _createVNode(StrmIcon, {
+                                  name: "list",
+                                  size: 18
+                                }),
+                                _createElementVNode("b", null, _toDisplayString(item.path.split(/[\\/]/).pop()), 1),
+                                _createElementVNode("span", null, _toDisplayString(item.in_scope ? '等待补全' : '已暂停'), 1)
                               ]),
-                              _createElementVNode("span", {
-                                class: _normalizeClass(['strm-rec-badge', record.success ? 'is-ok' : 'is-fail'])
-                              }, _toDisplayString(record.success ? '成功' : '失败'), 3),
-                              _createElementVNode("span", _hoisted_126, _toDisplayString(record.time), 1)
-                            ], 2))
-                          }), 128))
+                              _createElementVNode("p", _hoisted_121, _toDisplayString(item.path), 1),
+                              _createElementVNode("div", _hoisted_122, [
+                                (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(item.missing, (field) => {
+                                  return (_openBlock(), _createElementBlock("span", { key: field }, _toDisplayString(nfoFieldLabels[field] || field), 1))
+                                }), 128))
+                              ]),
+                              _createElementVNode("div", _hoisted_123, [
+                                _createElementVNode("span", null, "尝试 " + _toDisplayString(item.attempts) + " 次", 1),
+                                _createElementVNode("span", null, "最近尝试 " + _toDisplayString(_unref(formatTime)(item.last_attempt)), 1),
+                                _createElementVNode("span", null, "下次重试 " + _toDisplayString(_unref(formatTime)(item.next_retry)), 1)
+                              ]),
+                              _createElementVNode("p", _hoisted_124, _toDisplayString(item.in_scope ? item.reason : '已移出监控范围或命中排除规则，恢复配置后继续'), 1)
+                            ]))
+                          }), 128)),
+                          _createElementVNode("div", _hoisted_125, [
+                            _createElementVNode("button", {
+                              class: "strm-btn ghost",
+                              disabled: nfoPage.value === 1,
+                              onClick: _cache[26] || (_cache[26] = $event => (nfoPage.value--))
+                            }, "上一页", 8, _hoisted_126),
+                            _createElementVNode("span", null, _toDisplayString(nfoPage.value) + " / " + _toDisplayString(nfoPageCount.value), 1),
+                            _createElementVNode("button", {
+                              class: "strm-btn ghost",
+                              disabled: nfoPage.value >= nfoPageCount.value,
+                              onClick: _cache[27] || (_cache[27] = $event => (nfoPage.value++))
+                            }, "下一页", 8, _hoisted_127)
+                          ])
                         ]))
                 ], 64))
-              : _createCommentVNode("", true)
+              : (view.value === 'records')
+                ? (_openBlock(), _createElementBlock(_Fragment, { key: 5 }, [
+                    _createElementVNode("div", _hoisted_128, [
+                      _createElementVNode("span", _hoisted_129, [
+                        _cache[93] || (_cache[93] = _createTextVNode(" 最近 ", -1)),
+                        _createElementVNode("b", null, _toDisplayString(records.value.length), 1),
+                        _cache[94] || (_cache[94] = _createTextVNode(" 条 ", -1))
+                      ]),
+                      _createElementVNode("div", _hoisted_130, [
+                        _createElementVNode("button", {
+                          class: "strm-btn ghost",
+                          disabled: recordsLoading.value,
+                          onClick: loadRecords
+                        }, " 刷新记录 ", 8, _hoisted_131),
+                        _createElementVNode("button", {
+                          class: "strm-btn ghost",
+                          disabled: !records.value.length,
+                          onClick: clearRecords
+                        }, " 清空记录 ", 8, _hoisted_132)
+                      ])
+                    ]),
+                    _createElementVNode("div", _hoisted_133, [
+                      _withDirectives(_createElementVNode("select", {
+                        "onUpdate:modelValue": _cache[28] || (_cache[28] = $event => ((recordFilter.success) = $event)),
+                        onChange: loadRecords
+                      }, [...(_cache[95] || (_cache[95] = [
+                        _createElementVNode("option", { value: "" }, "全部结果", -1),
+                        _createElementVNode("option", { value: "true" }, "仅成功", -1),
+                        _createElementVNode("option", { value: "false" }, "仅失败", -1)
+                      ]))], 544), [
+                        [_vModelSelect, recordFilter.success]
+                      ]),
+                      _withDirectives(_createElementVNode("select", {
+                        "onUpdate:modelValue": _cache[29] || (_cache[29] = $event => ((recordFilter.type) = $event)),
+                        onChange: loadRecords
+                      }, [...(_cache[96] || (_cache[96] = [
+                        _createElementVNode("option", { value: "" }, "全部类型", -1),
+                        _createElementVNode("option", { value: "dir" }, "目录", -1),
+                        _createElementVNode("option", { value: "file" }, "单集", -1),
+                        _createElementVNode("option", { value: "nfo" }, "NFO 补全", -1)
+                      ]))], 544), [
+                        [_vModelSelect, recordFilter.type]
+                      ]),
+                      _withDirectives(_createElementVNode("select", {
+                        "onUpdate:modelValue": _cache[30] || (_cache[30] = $event => ((recordFilter.category) = $event)),
+                        onChange: loadRecords
+                      }, [
+                        _cache[97] || (_cache[97] = _createElementVNode("option", { value: "" }, "全部分类", -1)),
+                        (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(recordCategories.value, (cat) => {
+                          return (_openBlock(), _createElementBlock("option", {
+                            key: cat,
+                            value: cat
+                          }, _toDisplayString(cat), 9, _hoisted_134))
+                        }), 128))
+                      ], 544), [
+                        [_vModelSelect, recordFilter.category]
+                      ]),
+                      _withDirectives(_createElementVNode("input", {
+                        "onUpdate:modelValue": _cache[31] || (_cache[31] = $event => ((recordFilter.since) = $event)),
+                        type: "date",
+                        onChange: loadRecords,
+                        title: "起始日期"
+                      }, null, 544), [
+                        [_vModelText, recordFilter.since]
+                      ]),
+                      _cache[98] || (_cache[98] = _createElementVNode("span", { class: "strm-rec-filter-sep" }, "至", -1)),
+                      _withDirectives(_createElementVNode("input", {
+                        "onUpdate:modelValue": _cache[32] || (_cache[32] = $event => ((recordFilter.until) = $event)),
+                        type: "date",
+                        onChange: loadRecords,
+                        title: "结束日期"
+                      }, null, 544), [
+                        [_vModelText, recordFilter.until]
+                      ]),
+                      (hasRecordFilter.value)
+                        ? (_openBlock(), _createElementBlock("button", {
+                            key: 0,
+                            class: "strm-mini",
+                            onClick: resetRecordFilter
+                          }, " 重置 "))
+                        : _createCommentVNode("", true),
+                      _createElementVNode("button", {
+                        class: "strm-btn small ghost",
+                        disabled: !statusCounts.value.failed,
+                        onClick: retryFailed
+                      }, " 重试失败项（" + _toDisplayString(statusCounts.value.failed) + "） ", 9, _hoisted_135)
+                    ]),
+                    (recordsLoading.value)
+                      ? (_openBlock(), _createElementBlock("div", _hoisted_136, "正在读取记录…"))
+                      : (!records.value.length)
+                        ? (_openBlock(), _createElementBlock("div", _hoisted_137, [
+                            _createElementVNode("p", null, _toDisplayString(hasRecordFilter.value ? '没有符合筛选条件的记录' : '暂无刮削记录'), 1),
+                            (hasRecordFilter.value)
+                              ? (_openBlock(), _createElementBlock("button", {
+                                  key: 0,
+                                  class: "strm-mini",
+                                  onClick: resetRecordFilter
+                                }, " 清除筛选 "))
+                              : _createCommentVNode("", true)
+                          ]))
+                        : (_openBlock(), _createElementBlock("div", _hoisted_138, [
+                            (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(records.value, (record, index) => {
+                              return (_openBlock(), _createElementBlock("div", {
+                                key: `${record.time}-${index}`,
+                                class: _normalizeClass(['strm-rec', record.success ? 'is-ok' : 'is-fail'])
+                              }, [
+                                _cache[99] || (_cache[99] = _createElementVNode("span", { class: "strm-rec-dot" }, null, -1)),
+                                _createElementVNode("div", _hoisted_139, [
+                                  _createElementVNode("div", _hoisted_140, [
+                                    _createElementVNode("span", {
+                                      class: "strm-rec-title",
+                                      title: record.target
+                                    }, _toDisplayString(record.title), 9, _hoisted_141),
+                                    (record.type === 'nfo')
+                                      ? (_openBlock(), _createElementBlock("span", _hoisted_142, "NFO 补全"))
+                                      : _createCommentVNode("", true),
+                                    (record.category)
+                                      ? (_openBlock(), _createElementBlock("span", _hoisted_143, _toDisplayString(record.category), 1))
+                                      : _createCommentVNode("", true),
+                                    (record.exists === false)
+                                      ? (_openBlock(), _createElementBlock("span", _hoisted_144, "目录已删除"))
+                                      : _createCommentVNode("", true),
+                                    (!record.success && record.error_code)
+                                      ? (_openBlock(), _createElementBlock("span", {
+                                          key: 3,
+                                          class: "strm-tag is-fail",
+                                          title: record.message
+                                        }, _toDisplayString(_unref(errorLabel)(record.error_code)), 9, _hoisted_145))
+                                      : _createCommentVNode("", true)
+                                  ]),
+                                  (record.message)
+                                    ? (_openBlock(), _createElementBlock("div", {
+                                        key: 0,
+                                        class: "strm-rec-msg",
+                                        title: record.message
+                                      }, _toDisplayString(record.message), 9, _hoisted_146))
+                                    : _createCommentVNode("", true)
+                                ]),
+                                _createElementVNode("span", {
+                                  class: _normalizeClass(['strm-rec-badge', record.success ? 'is-ok' : 'is-fail'])
+                                }, _toDisplayString(record.success ? '成功' : '失败'), 3),
+                                _createElementVNode("span", _hoisted_147, _toDisplayString(record.time), 1)
+                              ], 2))
+                            }), 128))
+                          ]))
+                  ], 64))
+                : _createCommentVNode("", true)
       ], 2)
     ], 8, _hoisted_18),
     _createVNode(_Transition, { name: "strm-drawer" }, {
       default: _withCtx(() => [
         (queuePanelOpen.value)
-          ? (_openBlock(), _createElementBlock("div", _hoisted_127, [
+          ? (_openBlock(), _createElementBlock("div", _hoisted_148, [
               _createElementVNode("button", {
                 class: "strm-queue-backdrop",
                 "aria-label": "关闭任务队列",
-                onClick: _cache[26] || (_cache[26] = $event => (queuePanelOpen.value = false))
+                onClick: _cache[33] || (_cache[33] = $event => (queuePanelOpen.value = false))
               }),
               _createElementVNode("aside", {
                 ref_key: "queuePanelEl",
@@ -2256,21 +2449,21 @@ return (_ctx, _cache) => {
                 "aria-modal": "true",
                 "aria-label": "任务队列"
               }, [
-                _createElementVNode("div", _hoisted_128, [
-                  _createElementVNode("span", _hoisted_129, [
+                _createElementVNode("div", _hoisted_149, [
+                  _createElementVNode("span", _hoisted_150, [
                     _createVNode(StrmIcon, {
                       name: "queue",
                       size: 23
                     })
                   ]),
                   _createElementVNode("div", null, [
-                    _cache[89] || (_cache[89] = _createElementVNode("h2", null, "任务队列", -1)),
+                    _cache[100] || (_cache[100] = _createElementVNode("h2", null, "任务队列", -1)),
                     _createElementVNode("p", null, _toDisplayString(busy.value ? '正在处理你的媒体资料' : '所有任务已就绪'), 1)
                   ]),
                   _createElementVNode("button", {
                     class: "strm-icon-btn",
                     "aria-label": "关闭任务队列",
-                    onClick: _cache[27] || (_cache[27] = $event => (queuePanelOpen.value = false))
+                    onClick: _cache[34] || (_cache[34] = $event => (queuePanelOpen.value = false))
                   }, [
                     _createVNode(StrmIcon, {
                       name: "close",
@@ -2278,25 +2471,25 @@ return (_ctx, _cache) => {
                     })
                   ])
                 ]),
-                _createElementVNode("div", _hoisted_130, [
+                _createElementVNode("div", _hoisted_151, [
                   _createElementVNode("div", null, [
                     _createElementVNode("b", null, _toDisplayString(queue.value.stats.done || 0), 1),
-                    _cache[90] || (_cache[90] = _createElementVNode("span", null, "已完成", -1))
+                    _cache[101] || (_cache[101] = _createElementVNode("span", null, "已完成", -1))
                   ]),
                   _createElementVNode("div", null, [
                     _createElementVNode("b", null, _toDisplayString(queue.value.stats.failed || 0), 1),
-                    _cache[91] || (_cache[91] = _createElementVNode("span", null, "失败", -1))
+                    _cache[102] || (_cache[102] = _createElementVNode("span", null, "失败", -1))
                   ]),
                   _createElementVNode("div", null, [
                     _createElementVNode("b", null, _toDisplayString(queue.value.queued_total || 0), 1),
-                    _cache[92] || (_cache[92] = _createElementVNode("span", null, "排队中", -1))
+                    _cache[103] || (_cache[103] = _createElementVNode("span", null, "排队中", -1))
                   ])
                 ]),
-                _createElementVNode("div", _hoisted_131, [
+                _createElementVNode("div", _hoisted_152, [
                   (queue.value.running)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_132, [
-                        _cache[93] || (_cache[93] = _createElementVNode("span", { class: "strm-queue-sec-title" }, "正在执行", -1)),
-                        _createElementVNode("div", _hoisted_133, [
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_153, [
+                        _cache[104] || (_cache[104] = _createElementVNode("span", { class: "strm-queue-sec-title" }, "正在执行", -1)),
+                        _createElementVNode("div", _hoisted_154, [
                           _createVNode(StrmIcon, {
                             name: "refresh",
                             size: 18,
@@ -2310,8 +2503,8 @@ return (_ctx, _cache) => {
                       ]))
                     : _createCommentVNode("", true),
                   (queue.value.queued?.length)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_134, [
-                        _createElementVNode("span", _hoisted_135, "接下来 · " + _toDisplayString(queue.value.queued_total), 1),
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_155, [
+                        _createElementVNode("span", _hoisted_156, "接下来 · " + _toDisplayString(queue.value.queued_total), 1),
                         (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(queue.value.queued, (item) => {
                           return (_openBlock(), _createElementBlock("div", {
                             key: item.key,
@@ -2328,14 +2521,14 @@ return (_ctx, _cache) => {
                             _createElementVNode("button", {
                               class: "strm-mini",
                               onClick: $event => (cancelQueue(item.target))
-                            }, "取消", 8, _hoisted_136)
+                            }, "取消", 8, _hoisted_157)
                           ]))
                         }), 128))
                       ]))
                     : _createCommentVNode("", true),
                   (queue.value.recent?.length)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_137, [
-                        _cache[94] || (_cache[94] = _createElementVNode("span", { class: "strm-queue-sec-title" }, "最近完成", -1)),
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_158, [
+                        _cache[105] || (_cache[105] = _createElementVNode("span", { class: "strm-queue-sec-title" }, "最近完成", -1)),
                         (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(queue.value.recent.slice(0, 8), (item, index) => {
                           return (_openBlock(), _createElementBlock("div", {
                             key: index,
@@ -2354,27 +2547,27 @@ return (_ctx, _cache) => {
                       ]))
                     : _createCommentVNode("", true),
                   (!busy.value && !queue.value.recent?.length)
-                    ? (_openBlock(), _createElementBlock("div", _hoisted_138, [
+                    ? (_openBlock(), _createElementBlock("div", _hoisted_159, [
                         _createVNode(StrmIcon, {
                           name: "checkCircle",
                           size: 36
                         }),
-                        _cache[95] || (_cache[95] = _createElementVNode("h3", null, "暂时没有任务", -1)),
-                        _cache[96] || (_cache[96] = _createElementVNode("p", null, "扫描媒体或手动刮削后，进度会显示在这里。", -1))
+                        _cache[106] || (_cache[106] = _createElementVNode("h3", null, "暂时没有任务", -1)),
+                        _cache[107] || (_cache[107] = _createElementVNode("p", null, "扫描媒体或手动刮削后，进度会显示在这里。", -1))
                       ]))
                     : _createCommentVNode("", true)
                 ]),
-                _createElementVNode("div", _hoisted_139, [
+                _createElementVNode("div", _hoisted_160, [
                   _createElementVNode("button", {
                     class: "strm-btn ghost",
                     disabled: !statusCounts.value.failed || busy.value,
                     onClick: retryFailed
-                  }, " 重试失败项 ", 8, _hoisted_140),
+                  }, " 重试失败项 ", 8, _hoisted_161),
                   _createElementVNode("button", {
                     class: "strm-btn ghost",
                     disabled: !busy.value,
-                    onClick: _cache[28] || (_cache[28] = $event => (cancelQueue()))
-                  }, " 取消全部排队 ", 8, _hoisted_141)
+                    onClick: _cache[35] || (_cache[35] = $event => (cancelQueue()))
+                  }, " 取消全部排队 ", 8, _hoisted_162)
                 ])
               ], 544)
             ]))
@@ -2387,6 +2580,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-b233693d"]]);
+const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-5eeb7c9c"]]);
 
 export { Page as default };

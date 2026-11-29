@@ -39,10 +39,20 @@ const _hoisted_18 = {
   class: "cfg-field-tip"
 };
 const _hoisted_19 = { class: "cfg-presets" };
-const _hoisted_20 = { class: "cfg-foot" };
-const _hoisted_21 = ["disabled"];
-const _hoisted_22 = { class: "cfg-foot-right" };
-const _hoisted_23 = ["disabled"];
+const _hoisted_20 = { class: "cfg-section" };
+const _hoisted_21 = { class: "cfg-grid" };
+const _hoisted_22 = ["onUpdate:modelValue"];
+const _hoisted_23 = { class: "cfg-field" };
+const _hoisted_24 = ["disabled", "aria-invalid"];
+const _hoisted_25 = {
+  key: 0,
+  class: "cfg-error"
+};
+const _hoisted_26 = { class: "cfg-presets" };
+const _hoisted_27 = { class: "cfg-foot" };
+const _hoisted_28 = ["disabled"];
+const _hoisted_29 = { class: "cfg-foot-right" };
+const _hoisted_30 = ["disabled"];
 
 const {computed,onMounted,reactive,ref} = await importShared('vue');
 
@@ -74,9 +84,14 @@ const DEFAULTS = {
   exclude_keywords: '',
   record_enabled: true,
   cron_expression: '',
+  nfo_enabled: false,
+  nfo_backup: true,
+  nfo_dry_run: false,
+  nfo_retry_hours: 12,
 };
 
 const config = reactive({ ...DEFAULTS });
+const nfoError = computed(() => config.nfo_enabled && (!Number.isFinite(Number(config.nfo_retry_hours)) || Number(config.nfo_retry_hours) < 6 || Number(config.nfo_retry_hours) > 8760) ? '重试间隔须为 6–8760 小时' : '');
 const scanning = ref(false);
 const error = ref('');
 const notice = ref('');
@@ -116,7 +131,7 @@ const apiCall = (method, path, payload) => {
 };
 
 function submit() {
-  if (cronError.value) return
+  if (cronError.value || nfoError.value) return
   normalizeCron();
   emit('save', { ...config });
 }
@@ -159,7 +174,7 @@ return (_ctx, _cache) => {
           size: 24
         })
       ]),
-      _cache[8] || (_cache[8] = _createElementVNode("div", null, [
+      _cache[12] || (_cache[12] = _createElementVNode("div", null, [
         _createElementVNode("span", { class: "cfg-eyebrow" }, "PLUGIN SETTINGS"),
         _createElementVNode("h2", null, "刮削设置"),
         _createElementVNode("p", null, "按你的存储方式，让媒体资料自动保持完整。")
@@ -183,7 +198,7 @@ return (_ctx, _cache) => {
           ? (_openBlock(), _createElementBlock("div", _hoisted_5, _toDisplayString(notice.value), 1))
           : _createCommentVNode("", true),
       _createElementVNode("section", _hoisted_6, [
-        _cache[10] || (_cache[10] = _createElementVNode("div", { class: "cfg-section-head" }, [
+        _cache[14] || (_cache[14] = _createElementVNode("div", { class: "cfg-section-head" }, [
           _createElementVNode("span", null, "01"),
           _createElementVNode("div", null, [
             _createElementVNode("h3", null, "运行方式"),
@@ -212,7 +227,7 @@ return (_ctx, _cache) => {
               }, null, 8, _hoisted_8), [
                 [_vModelCheckbox, config[option.key]]
               ]),
-              _cache[9] || (_cache[9] = _createElementVNode("i", {
+              _cache[13] || (_cache[13] = _createElementVNode("i", {
                 class: "cfg-toggle",
                 "aria-hidden": "true"
               }, null, -1))
@@ -221,7 +236,7 @@ return (_ctx, _cache) => {
         ])
       ]),
       _createElementVNode("section", _hoisted_9, [
-        _cache[17] || (_cache[17] = _createElementVNode("div", { class: "cfg-section-head" }, [
+        _cache[21] || (_cache[21] = _createElementVNode("div", { class: "cfg-section-head" }, [
           _createElementVNode("span", null, "02"),
           _createElementVNode("div", null, [
             _createElementVNode("h3", null, "监控目录"),
@@ -244,14 +259,14 @@ return (_ctx, _cache) => {
               name: "folder",
               size: 21
             }),
-            _cache[11] || (_cache[11] = _createElementVNode("span", null, [
+            _cache[15] || (_cache[15] = _createElementVNode("span", null, [
               _createElementVNode("b", null, [
                 _createTextVNode(" 兼容模式 "),
                 _createElementVNode("em", null, "推荐")
               ]),
               _createElementVNode("small", null, "适用于 SMB、rclone、CloudDrive2 等网络挂载")
             ], -1)),
-            _cache[12] || (_cache[12] = _createElementVNode("i", null, null, -1))
+            _cache[16] || (_cache[16] = _createElementVNode("i", null, null, -1))
           ], 2),
           _createElementVNode("label", {
             class: _normalizeClass(['cfg-mode', config.mode === 'fast' && 'active'])
@@ -268,15 +283,15 @@ return (_ctx, _cache) => {
               name: "activity",
               size: 21
             }),
-            _cache[13] || (_cache[13] = _createElementVNode("span", null, [
+            _cache[17] || (_cache[17] = _createElementVNode("span", null, [
               _createElementVNode("b", null, "性能模式"),
               _createElementVNode("small", null, "使用文件事件监控，适用于本地磁盘")
             ], -1)),
-            _cache[14] || (_cache[14] = _createElementVNode("i", null, null, -1))
+            _cache[18] || (_cache[18] = _createElementVNode("i", null, null, -1))
           ], 2)
         ]),
         _createElementVNode("label", _hoisted_11, [
-          _cache[15] || (_cache[15] = _createElementVNode("span", { class: "cfg-label" }, [
+          _cache[19] || (_cache[19] = _createElementVNode("span", { class: "cfg-label" }, [
             _createTextVNode(" 监控路径 "),
             _createElementVNode("small", null, "每行一个绝对路径")
           ], -1)),
@@ -291,7 +306,7 @@ return (_ctx, _cache) => {
           ])
         ]),
         _createElementVNode("label", _hoisted_12, [
-          _cache[16] || (_cache[16] = _createElementVNode("span", { class: "cfg-label" }, [
+          _cache[20] || (_cache[20] = _createElementVNode("span", { class: "cfg-label" }, [
             _createTextVNode(" 排除关键词 "),
             _createElementVNode("small", null, "可选，支持正则表达式")
           ], -1)),
@@ -306,7 +321,7 @@ return (_ctx, _cache) => {
         ])
       ]),
       _createElementVNode("section", _hoisted_13, [
-        _cache[20] || (_cache[20] = _createElementVNode("div", { class: "cfg-section-head" }, [
+        _cache[24] || (_cache[24] = _createElementVNode("div", { class: "cfg-section-head" }, [
           _createElementVNode("span", null, "03"),
           _createElementVNode("div", null, [
             _createElementVNode("h3", null, "定时扫描"),
@@ -314,7 +329,7 @@ return (_ctx, _cache) => {
           ])
         ], -1)),
         _createElementVNode("label", _hoisted_14, [
-          _cache[18] || (_cache[18] = _createElementVNode("span", { class: "cfg-label" }, [
+          _cache[22] || (_cache[22] = _createElementVNode("span", { class: "cfg-label" }, [
             _createTextVNode(" Cron 表达式 "),
             _createElementVNode("small", null, "留空则关闭定时扫描")
           ], -1)),
@@ -340,7 +355,7 @@ return (_ctx, _cache) => {
             : (_openBlock(), _createElementBlock("p", _hoisted_18, " 标准五段格式：分 · 时 · 日 · 月 · 周 "))
         ]),
         _createElementVNode("div", _hoisted_19, [
-          _cache[19] || (_cache[19] = _createElementVNode("span", null, "快捷设置", -1)),
+          _cache[23] || (_cache[23] = _createElementVNode("span", null, "快捷设置", -1)),
           _createElementVNode("button", {
             type: "button",
             onClick: _cache[5] || (_cache[5] = $event => (config.cron_expression = '0 3 * * *'))
@@ -354,9 +369,87 @@ return (_ctx, _cache) => {
             onClick: _cache[7] || (_cache[7] = $event => (config.cron_expression = ''))
           }, "关闭定时")
         ])
+      ]),
+      _createElementVNode("section", _hoisted_20, [
+        _cache[28] || (_cache[28] = _createElementVNode("div", { class: "cfg-section-head" }, [
+          _createElementVNode("span", null, "04"),
+          _createElementVNode("div", null, [
+            _createElementVNode("h3", null, "NFO 多源补全"),
+            _createElementVNode("p", null, "保留已有内容，缺项继续从宿主其它数据源补充")
+          ])
+        ], -1)),
+        _createElementVNode("div", _hoisted_21, [
+          (_openBlock(), _createElementBlock(_Fragment, null, _renderList([
+            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后继续补缺' },
+            { key: 'nfo_backup', label: '写回前备份', desc: '保留同目录 .bak 备份' },
+            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失字段，不请求数据源' },
+          ], (option) => {
+            return _createElementVNode("label", {
+              key: option.key,
+              class: "cfg-switch"
+            }, [
+              _createElementVNode("span", null, [
+                _createElementVNode("b", null, _toDisplayString(option.label), 1),
+                _createElementVNode("small", null, _toDisplayString(option.desc), 1)
+              ]),
+              _withDirectives(_createElementVNode("input", {
+                "onUpdate:modelValue": $event => ((config[option.key]) = $event),
+                type: "checkbox",
+                role: "switch"
+              }, null, 8, _hoisted_22), [
+                [_vModelCheckbox, config[option.key]]
+              ]),
+              _cache[25] || (_cache[25] = _createElementVNode("i", {
+                class: "cfg-toggle",
+                "aria-hidden": "true"
+              }, null, -1))
+            ])
+          }), 64))
+        ]),
+        _createElementVNode("label", _hoisted_23, [
+          _cache[26] || (_cache[26] = _createElementVNode("span", { class: "cfg-label" }, [
+            _createTextVNode("待补全重试间隔 "),
+            _createElementVNode("small", null, "小时，默认每天两次")
+          ], -1)),
+          _withDirectives(_createElementVNode("input", {
+            "onUpdate:modelValue": _cache[8] || (_cache[8] = $event => ((config.nfo_retry_hours) = $event)),
+            class: "cfg-input",
+            type: "number",
+            min: "6",
+            max: "8760",
+            disabled: !config.nfo_enabled,
+            "aria-invalid": !!nfoError.value
+          }, null, 8, _hoisted_24), [
+            [
+              _vModelText,
+              config.nfo_retry_hours,
+              void 0,
+              { number: true }
+            ]
+          ]),
+          (nfoError.value)
+            ? (_openBlock(), _createElementBlock("p", _hoisted_25, _toDisplayString(nfoError.value), 1))
+            : _createCommentVNode("", true)
+        ]),
+        _createElementVNode("div", _hoisted_26, [
+          _cache[27] || (_cache[27] = _createElementVNode("span", null, "检查频率", -1)),
+          _createElementVNode("button", {
+            type: "button",
+            onClick: _cache[9] || (_cache[9] = $event => (config.nfo_retry_hours = 12))
+          }, "每天两次"),
+          _createElementVNode("button", {
+            type: "button",
+            onClick: _cache[10] || (_cache[10] = $event => (config.nfo_retry_hours = 24))
+          }, "每天一次"),
+          _createElementVNode("button", {
+            type: "button",
+            onClick: _cache[11] || (_cache[11] = $event => (config.nfo_retry_hours = 48))
+          }, "每两天一次")
+        ]),
+        _cache[29] || (_cache[29] = _createElementVNode("p", { class: "cfg-field-tip" }, "未补齐的记录持久保存，重启后继续，实际补齐后自动移出。可处理独立 NFO；同一路径请只启用一处 NFO 补全。", -1))
       ])
     ]),
-    _createElementVNode("footer", _hoisted_20, [
+    _createElementVNode("footer", _hoisted_27, [
       _createElementVNode("button", {
         type: "button",
         class: "cfg-scan",
@@ -368,8 +461,8 @@ return (_ctx, _cache) => {
           size: 15
         }),
         _createTextVNode(" " + _toDisplayString(scanning.value ? '正在入队…' : config.overwrite ? '立即覆盖扫描' : '立即补全缺失'), 1)
-      ], 8, _hoisted_21),
-      _createElementVNode("div", _hoisted_22, [
+      ], 8, _hoisted_28),
+      _createElementVNode("div", _hoisted_29, [
         _createElementVNode("button", {
           type: "button",
           class: "cfg-btn ghost",
@@ -378,14 +471,14 @@ return (_ctx, _cache) => {
         _createElementVNode("button", {
           type: "submit",
           class: "cfg-btn",
-          disabled: !!cronError.value
+          disabled: !!cronError.value || !!nfoError.value
         }, [
           _createVNode(StrmIcon, {
             name: "check",
             size: 15
           }),
-          _cache[21] || (_cache[21] = _createTextVNode(" 保存设置 ", -1))
-        ], 8, _hoisted_23)
+          _cache[30] || (_cache[30] = _createTextVNode(" 保存设置 ", -1))
+        ], 8, _hoisted_30)
       ])
     ])
   ], 32))
@@ -393,6 +486,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-05eba343"]]);
+const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-caefc991"]]);
 
 export { Config as default };

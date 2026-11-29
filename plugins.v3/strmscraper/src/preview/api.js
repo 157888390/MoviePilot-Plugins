@@ -16,6 +16,15 @@ export function createPreviewApi() {
       exists: true,
       time: new Date(Date.now() - index * 420000).toLocaleString('sv-SE').slice(0, 16),
     }))
+  const now = Math.floor(Date.now() / 1000)
+  let nfoOptions = { enabled: true, retry_hours: 12 }
+  const pending = media.slice(0, 3).map((item, index) => ({
+    path: item.path + (item.type === 'tv' ? '/tvshow.nfo' : '/movie.nfo'),
+    missing: index === 0 ? ['plot', 'director'] : ['actor', 'studio'],
+    attempts: index + 1, created_at: now - 86400, last_attempt: now - 3600,
+    updated_at: now - 3600, next_retry: now + 39600,
+    reason: '多源补全后仍有缺失字段', in_scope: true,
+  }))
   const waiting = []
   let running = null
   let nextAt = 0
@@ -30,7 +39,7 @@ export function createPreviewApi() {
       const item = media.find(
         (entry) => running.target === entry.path || running.target.startsWith(entry.path + '/'),
       )
-      if (item) {
+      if (item && running.kind !== 'nfo') {
         item.status = 'scraped'
         item.dir_scraped = true
         item.error_code = ''
@@ -43,9 +52,13 @@ export function createPreviewApi() {
         category: item?.category || '',
         type: running.kind,
         success: true,
-        message: '示例刮削完成，媒体资料已补全',
+        message: running.kind === 'nfo' ? '示例补全：剩余字段已补齐' : '示例刮削完成，媒体资料已补全',
         exists: true,
         time: new Date().toLocaleString('sv-SE').slice(0, 16),
+      }
+      if (running.kind === 'nfo') {
+        const index = pending.findIndex((entry) => entry.path === running.target)
+        if (index >= 0) pending.splice(index, 1)
       }
       records.unshift(record)
       recent.unshift({ ...record, kind: running.kind })
@@ -61,7 +74,7 @@ export function createPreviewApi() {
   function enqueue(paths, kind = 'dir') {
     let queued = 0
     for (const target of paths) {
-      if (running?.target === target || waiting.some((item) => item.target === target)) continue
+      if ((running?.target === target && running.kind === kind) || waiting.some((item) => item.target === target && item.kind === kind)) continue
       waiting.push({ key: 'preview-' + ++serial, target, kind })
       queued++
     }
@@ -120,12 +133,14 @@ export function createPreviewApi() {
   }
   return {
     defaults: { baseURL: '/__preview/api' },
+    configureNfo(config) { nfoOptions = { enabled: config.enabled && config.nfo_enabled, retry_hours: config.nfo_retry_hours } },
     async get(raw) {
       await delay()
       advance()
       const url = new URL(raw, 'http://preview.local')
       const endpoint = url.pathname.split('StrmScraper')[1] || ''
       const q = url.searchParams
+      if (endpoint === '/nfo/pending') return envelope({ ...nfoOptions, total: pending.length, items: pending })
       if (endpoint === '/items') return envelope(media)
       if (endpoint === '/categories') return envelope(categories())
       if (endpoint === '/overview')
@@ -189,6 +204,8 @@ export function createPreviewApi() {
       await delay()
       advance()
       const endpoint = raw.split('StrmScraper')[1]
+      if (endpoint === '/nfo/retry' || endpoint === '/nfo/scan')
+        return envelope(enqueue(pending.map((item) => item.path), 'nfo'))
       if (endpoint === '/scrape')
         return envelope(enqueue(payload.paths || [], payload.target === 'file' ? 'file' : 'dir'))
       if (endpoint === '/retry_failed')

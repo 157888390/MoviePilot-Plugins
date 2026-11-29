@@ -47,9 +47,11 @@ const config = reactive({
   monitor_dirs: '/media/电影\n/media/电视剧',
   exclude_keywords: '预告片\n花絮',
   cron_expression: '0 3 * * *',
+  nfo_enabled: true, nfo_backup: true, nfo_dry_run: false, nfo_retry_hours: 12,
 })
 function reset() {
   api.value = createPreviewApi()
+  api.value.configureNfo(config)
   revision.value++
   closed.value = false
   settings.value = false
@@ -64,6 +66,7 @@ function notify(message) {
 }
 function save(value) {
   Object.assign(config, value)
+  api.value.configureNfo(config)
   settings.value = false
   notify('演示设置已保存，仅在本次预览中生效')
 }

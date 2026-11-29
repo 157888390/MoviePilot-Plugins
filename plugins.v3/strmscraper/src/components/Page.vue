@@ -118,6 +118,39 @@ const detail = ref(null)
 const seasonKey = ref('')
 const selected = ref(new Set())
 
+const nfo = ref({ enabled: false, retry_hours: 12, total: 0, items: [] })
+const nfoLoading = ref(false)
+const nfoBusy = ref(false)
+const nfoQuery = ref('')
+const nfoPage = ref(1)
+const nfoFiltered = computed(() => (nfo.value.items || []).filter(item =>
+  !nfoQuery.value || item.path.toLowerCase().includes(nfoQuery.value.toLowerCase())))
+const nfoPageCount = computed(() => Math.max(1, Math.ceil(nfoFiltered.value.length / 15)))
+const nfoVisible = computed(() => nfoFiltered.value.slice((nfoPage.value - 1) * 15, nfoPage.value * 15))
+watch(nfoQuery, () => { nfoPage.value = 1 })
+const nfoFieldLabels = { plot: '简介', mpaa: '分级', title: '标题', originaltitle: '原名', year: '年份',
+  premiered: '首映日期', runtime: '时长', outline: '概要', tagline: '标语', rating: '评分', votes: '评分人数',
+  genre: '类型', director: '导演', credits: '编剧', studio: '制片厂', country: '国家', actor: '演员',
+  showtitle: '剧名', season: '季号', episode: '集号', aired: '播出日期' }
+async function loadNfo() {
+  nfoLoading.value = true
+  try {
+    nfo.value = unwrap(await apiCall('get', '/nfo/pending')) || nfo.value
+    nfoPage.value = Math.min(nfoPage.value, nfoPageCount.value)
+  } catch (failure) { error.value = failure?.message || '读取待补全列表失败' }
+  finally { nfoLoading.value = false }
+}
+async function runNfo(action) {
+  nfoBusy.value = true
+  try {
+    const data = unwrap(await apiCall('post', '/nfo/' + action, {})) || {}
+    notice.value = action === 'scan' ? 'NFO 检测任务已入队' : '已加入 ' + (data.queued || 0) + ' 个待补全任务'
+    await loadQueue()
+    await loadNfo()
+  } catch (failure) { error.value = failure?.message || 'NFO 任务入队失败' }
+  finally { nfoBusy.value = false }
+}
+
 const records = ref([])
 const recordsLoading = ref(false)
 // 记录筛选：状态 / 类型 / 分类 / 时间范围（F10），空串 = 不过滤
@@ -532,6 +565,8 @@ function selectSubCat(child) {
 
 /** 队列项类型 → 中文标签。 */
 function kindLabel(kind) {
+  if (kind === 'nfo') return 'NFO 补全'
+  if (kind === 'nfo_scan') return 'NFO 检测'
   if (kind === 'scan') return '扫描'
   if (kind === 'dir') return '目录'
   return '单集'
@@ -568,6 +603,7 @@ async function loadAll(force = true, silent = false) {
         closeDetail()
       }
     }
+    await loadNfo()
     lastRefreshed.value = new Date()
   } catch (loadError) {
     error.value = loadError?.message || '加载媒体清单失败'
@@ -684,6 +720,7 @@ function closeDetail() {
 async function switchView(next) {
   view.value = next
   if (next === 'records') await loadRecords()
+  if (next === 'pending') await loadNfo()
 }
 
 function toggleRow(path) {
@@ -963,7 +1000,7 @@ function closeOverlays() {
         <button
           :class="[
             'strm-sopt',
-            view !== 'records' && typeFilter === 'all' && !subFilters.length && 'on',
+            (view === 'grid' || view === 'detail') && typeFilter === 'all' && !subFilters.length && 'on',
           ]"
           @click="selectAllMedia"
         >
@@ -976,7 +1013,7 @@ function closeOverlays() {
           :key="type.key"
           :class="[
             'strm-sopt',
-            view !== 'records' && typeFilter === type.key && !subFilters.length && 'on',
+            (view === 'grid' || view === 'detail') && typeFilter === type.key && !subFilters.length && 'on',
           ]"
           @click="selectTypeOnly(type.key)"
         >
@@ -986,6 +1023,9 @@ function closeOverlays() {
           />
           <span>{{ type.label }}</span>
           <em>{{ counts[type.key] }}</em>
+        </button>
+        <button :class="['strm-sopt', view === 'pending' && 'on']" @click="switchView('pending')">
+          <StrmIcon name="sparkles" :size="18" /><span>NFO 待补全</span><em>{{ nfo.total }}</em>
         </button>
         <button :class="['strm-sopt', view === 'records' && 'on']" @click="switchView('records')">
           <StrmIcon name="history" :size="18" />
@@ -1068,7 +1108,7 @@ function closeOverlays() {
           <StrmIcon name="folder" :size="16" />
           <span>我的媒体空间</span>
           <span class="strm-crumb-slash">/</span>
-          <b>{{ view === 'records' ? '刮削记录' : view === 'detail' ? '媒体详情' : '媒体库' }}</b>
+          <b>{{ view === 'pending' ? 'NFO 待补全' : view === 'records' ? '刮削记录' : view === 'detail' ? '媒体详情' : '媒体库' }}</b>
         </div>
         <div class="strm-head-actions">
           <span :class="['strm-monitor-badge', !overview.monitoring && 'is-muted']">
@@ -1113,6 +1153,7 @@ function closeOverlays() {
         >
           {{ type.label }}
         </button>
+        <button :class="{ active: view === 'pending' }" @click="switchView('pending')">待补全 {{ nfo.total }}</button>
         <button :class="{ active: view === 'records' }" @click="switchView('records')">
           刮削记录
         </button>
@@ -1591,6 +1632,34 @@ function closeOverlays() {
         </template>
 
         <!-- ============================ 刮削记录 ============================ -->
+        <template v-else-if="view === 'pending'">
+          <div class="strm-section-title">
+            <div><span class="strm-eyebrow">NFO COMPLETION</span><h2>待补全列表 <small>{{ nfo.total }}</small></h2></div>
+            <div class="strm-row-actions">
+              <button class="strm-btn ghost" :disabled="nfoLoading" @click="loadNfo">刷新列表</button>
+              <button class="strm-btn ghost" :disabled="!nfo.enabled || nfoBusy" @click="runNfo('scan')">检测现有 NFO</button>
+              <button class="strm-btn" :disabled="!nfo.enabled || !nfo.total || nfoBusy" @click="runNfo('retry')">立即重试</button>
+            </div>
+          </div>
+          <div class="strm-nfo-note">
+            <StrmIcon name="clock" :size="20" />
+            <p v-if="nfo.enabled">每 {{ nfo.retry_hours }} 小时重试一次，每次只补仍缺的字段。记录会在重启后恢复，补齐后自动移出。</p>
+            <p v-else>补全已暂停，现有记录已保留。请在插件设置中开启“NFO 多源补全”。</p>
+          </div>
+          <label class="strm-nfo-search"><StrmIcon name="search" :size="17" /><input v-model="nfoQuery" placeholder="搜索 NFO 路径" aria-label="搜索 NFO 路径" /></label>
+          <div v-if="nfoLoading" class="strm-empty">正在读取待补全列表…</div>
+          <div v-else-if="!nfoFiltered.length" class="strm-empty"><StrmIcon name="checkCircle" :size="40" /><h3>{{ nfoQuery ? '没有匹配的路径' : '暂无待补全记录' }}</h3><p>多源仍无法补齐的 NFO 会显示在这里。</p></div>
+          <div v-else class="strm-nfo-list">
+            <article v-for="item in nfoVisible" :key="item.path" class="strm-nfo-item">
+              <div class="strm-nfo-title"><StrmIcon name="list" :size="18" /><b>{{ item.path.split(/[\\/]/).pop() }}</b><span>{{ item.in_scope ? '等待补全' : '已暂停' }}</span></div>
+              <p class="strm-nfo-path">{{ item.path }}</p>
+              <div class="strm-nfo-fields"><span v-for="field in item.missing" :key="field">{{ nfoFieldLabels[field] || field }}</span></div>
+              <div class="strm-nfo-meta"><span>尝试 {{ item.attempts }} 次</span><span>最近尝试 {{ formatTime(item.last_attempt) }}</span><span>下次重试 {{ formatTime(item.next_retry) }}</span></div>
+              <p class="strm-nfo-reason">{{ item.in_scope ? item.reason : '已移出监控范围或命中排除规则，恢复配置后继续' }}</p>
+            </article>
+            <div class="strm-nfo-pages"><button class="strm-btn ghost" :disabled="nfoPage === 1" @click="nfoPage--">上一页</button><span>{{ nfoPage }} / {{ nfoPageCount }}</span><button class="strm-btn ghost" :disabled="nfoPage >= nfoPageCount" @click="nfoPage++">下一页</button></div>
+          </div>
+        </template>
         <template v-else-if="view === 'records'">
           <div class="strm-rec-head">
             <span class="strm-rec-count">
@@ -1619,6 +1688,7 @@ function closeOverlays() {
               <option value="">全部类型</option>
               <option value="dir">目录</option>
               <option value="file">单集</option>
+              <option value="nfo">NFO 补全</option>
             </select>
             <select v-model="recordFilter.category" @change="loadRecords">
               <option value="">全部分类</option>
@@ -1667,6 +1737,7 @@ function closeOverlays() {
               <div class="strm-rec-main">
                 <div class="strm-rec-top">
                   <span class="strm-rec-title" :title="record.target">{{ record.title }}</span>
+                  <span v-if="record.type === 'nfo'" class="strm-tag is-plain">NFO 补全</span>
                   <span v-if="record.category" class="strm-tag is-plain">
                     {{ record.category }}
                   </span>
@@ -1792,6 +1863,23 @@ function closeOverlays() {
   </div>
 </template>
 <style scoped>
+.strm-section-title { display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+.strm-section-title h2 { font-size:24px; font-weight:650; margin-top:3px; }
+.strm-section-title h2 small { font-size:14px; color:var(--strm-muted); font-weight:400; }
+.strm-row-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.strm-nfo-note { display:flex; gap:12px; align-items:center; padding:18px; background:var(--strm-tint); border-radius:12px; margin:18px 0; }
+.strm-nfo-search { display:flex; align-items:center; gap:10px; margin:18px 0; padding:10px 14px; border:1px solid var(--strm-line); border-radius:9px; background:var(--strm-surface); }
+.strm-nfo-search input { width:100%; outline:0; background:transparent; border:0; }
+.strm-nfo-list { display:grid; gap:12px; }
+.strm-nfo-item { padding:20px; border:1px solid var(--strm-line); border-radius:12px; background:var(--strm-surface); min-width:0; }
+.strm-nfo-title { display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
+.strm-nfo-title span { margin-left:auto; font-size:11px; color:var(--strm-primary); }
+.strm-nfo-path { overflow-wrap:anywhere; color:var(--strm-muted); font-size:12px; margin:9px 0!important; }
+.strm-nfo-fields { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; }
+.strm-nfo-fields span { padding:3px 9px; background:var(--strm-tint); color:var(--strm-primary); border-radius:5px; font-size:11px; }
+.strm-nfo-meta { display:flex; flex-wrap:wrap; gap:8px 20px; color:var(--strm-muted); font-size:11px; }
+.strm-nfo-reason { margin-top:9px!important; font-size:12px; }
+.strm-nfo-pages { display:flex; justify-content:center; align-items:center; gap:20px; margin:12px 0; }
 /* 色彩跟随宿主主题；预览页只提供同名主题变量。 */
 .strm {
   --strm-primary: rgb(var(--v-theme-primary, 45, 113, 86));
