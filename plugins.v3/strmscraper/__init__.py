@@ -290,7 +290,7 @@ class StrmScraper(_PluginBase):
         "/main/icons/strmscraper.png"
     )
     # 插件版本（V3 专用）
-    plugin_version = "3.5.0"
+    plugin_version = "3.5.1"
     # 插件作者
     plugin_author = "157888390"
     # 作者主页

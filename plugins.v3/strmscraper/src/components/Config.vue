@@ -245,13 +245,13 @@ async function scanNow() {
       <section class="cfg-section">
         <div class="cfg-section-head">
           <span>04</span>
-          <div><h3>NFO 多源补全</h3><p>保留已有内容，缺项继续从宿主其它数据源补充</p></div>
+          <div><h3>NFO 多源补全</h3><p>简介优先：已有有效简介即完成，仅缺简介时查询其它数据源</p></div>
         </div>
         <div class="cfg-grid">
           <label v-for="option in [
-            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后继续补缺' },
+            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后补充缺失简介' },
             { key: 'nfo_backup', label: '写回前备份', desc: '保留同目录 .bak 备份' },
-            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失字段，不请求数据源' },
+            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失简介，不请求数据源' },
           ]" :key="option.key" class="cfg-switch">
             <span><b>{{ option.label }}</b><small>{{ option.desc }}</small></span>
             <input v-model="config[option.key]" type="checkbox" role="switch" />
@@ -270,7 +270,7 @@ async function scanNow() {
           <button type="button" @click="config.nfo_retry_hours = 24">每天一次</button>
           <button type="button" @click="config.nfo_retry_hours = 48">每两天一次</button>
         </div>
-        <p class="cfg-field-tip">未补齐的记录持久保存，重启后继续，实际补齐后自动移出。可处理独立 NFO；同一路径请只启用一处 NFO 补全。</p>
+        <p class="cfg-field-tip">单集、整剧和电影 NFO 只要有有效简介就算完成，评分、人数、分级和演职员等不影响。缺简介的记录持久保存并定时重试；同一路径请只启用一处 NFO 补全。</p>
       </section>
     </div>
     <footer class="cfg-foot">

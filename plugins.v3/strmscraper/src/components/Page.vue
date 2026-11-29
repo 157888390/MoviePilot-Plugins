@@ -1643,12 +1643,12 @@ function closeOverlays() {
           </div>
           <div class="strm-nfo-note">
             <StrmIcon name="clock" :size="20" />
-            <p v-if="nfo.enabled">每 {{ nfo.retry_hours }} 小时重试一次，每次只补仍缺的字段。记录会在重启后恢复，补齐后自动移出。</p>
+            <p v-if="nfo.enabled">已有有效简介即完成，评分、分级等缺项不影响。仅缺简介的 NFO 每 {{ nfo.retry_hours }} 小时重试，补齐后自动移出；重启后继续。</p>
             <p v-else>补全已暂停，现有记录已保留。请在插件设置中开启“NFO 多源补全”。</p>
           </div>
           <label class="strm-nfo-search"><StrmIcon name="search" :size="17" /><input v-model="nfoQuery" placeholder="搜索 NFO 路径" aria-label="搜索 NFO 路径" /></label>
           <div v-if="nfoLoading" class="strm-empty">正在读取待补全列表…</div>
-          <div v-else-if="!nfoFiltered.length" class="strm-empty"><StrmIcon name="checkCircle" :size="40" /><h3>{{ nfoQuery ? '没有匹配的路径' : '暂无待补全记录' }}</h3><p>多源仍无法补齐的 NFO 会显示在这里。</p></div>
+          <div v-else-if="!nfoFiltered.length" class="strm-empty"><StrmIcon name="checkCircle" :size="40" /><h3>{{ nfoQuery ? '没有匹配的路径' : '暂无待补全记录' }}</h3><p>多源仍未找到有效简介的 NFO 会显示在这里。</p></div>
           <div v-else class="strm-nfo-list">
             <article v-for="item in nfoVisible" :key="item.path" class="strm-nfo-item">
               <div class="strm-nfo-title"><StrmIcon name="list" :size="18" /><b>{{ item.path.split(/[\\/]/).pop() }}</b><span>{{ item.in_scope ? '等待补全' : '已暂停' }}</span></div>

@@ -78,6 +78,25 @@ class PendingList:
                 del items[key]
                 self._commit(items)
 
+    def reconcile(self, inspect: Callable[[str], Optional[List[str]]]) -> int:
+        """Recheck persisted records locally, keeping unavailable files and retry times."""
+        with self._lock:
+            items = copy.deepcopy(self._items)
+            removed = 0
+            for key, item in list(items.items()):
+                missing = inspect(item["path"])
+                if missing is None:
+                    continue
+                if not missing:
+                    del items[key]
+                    removed += 1
+                elif item["missing"] != missing:
+                    item["missing"] = list(missing)
+                    item["reason"] = "仍缺少有效简介"
+            if items != self._items:
+                self._commit(items)
+            return removed
+
     def snapshot(self, due_only: bool = False) -> List[Dict[str, Any]]:
         with self._lock:
             now = self._clock()

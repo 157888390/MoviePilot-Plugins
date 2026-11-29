@@ -2212,7 +2212,7 @@ return (_ctx, _cache) => {
                       size: 20
                     }),
                     (nfo.value.enabled)
-                      ? (_openBlock(), _createElementBlock("p", _hoisted_114, "每 " + _toDisplayString(nfo.value.retry_hours) + " 小时重试一次，每次只补仍缺的字段。记录会在重启后恢复，补齐后自动移出。", 1))
+                      ? (_openBlock(), _createElementBlock("p", _hoisted_114, "已有有效简介即完成，评分、分级等缺项不影响。仅缺简介的 NFO 每 " + _toDisplayString(nfo.value.retry_hours) + " 小时重试，补齐后自动移出；重启后继续。", 1))
                       : (_openBlock(), _createElementBlock("p", _hoisted_115, "补全已暂停，现有记录已保留。请在插件设置中开启“NFO 多源补全”。"))
                   ]),
                   _createElementVNode("label", _hoisted_116, [
@@ -2237,7 +2237,7 @@ return (_ctx, _cache) => {
                             size: 40
                           }),
                           _createElementVNode("h3", null, _toDisplayString(nfoQuery.value ? '没有匹配的路径' : '暂无待补全记录'), 1),
-                          _cache[92] || (_cache[92] = _createElementVNode("p", null, "多源仍无法补齐的 NFO 会显示在这里。", -1))
+                          _cache[92] || (_cache[92] = _createElementVNode("p", null, "多源仍未找到有效简介的 NFO 会显示在这里。", -1))
                         ]))
                       : (_openBlock(), _createElementBlock("div", _hoisted_119, [
                           (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(nfoVisible.value, (item) => {
@@ -2580,6 +2580,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-5eeb7c9c"]]);
+const Page = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-39ab02d6"]]);
 
 export { Page as default };

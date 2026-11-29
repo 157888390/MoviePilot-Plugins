@@ -130,18 +130,91 @@ class Integration(unittest.TestCase):
     def test_partial_survives_reload_until_actual_completion(self):
         path = self.doc(("plot", "director"))
         original = path.read_bytes()
-        self.answer({"plot": "Added plot"})
+        self.answer({"director": ["Director"]})
         first = self.engine().process(path)
         self.assertEqual(first["status"], "partial")
         restored = self.engine()
         record = restored.pending.get(path)
-        self.assertEqual(record["missing"], ["director"])
+        self.assertEqual(record["missing"], ["plot"])
         self.assertAlmostEqual(record["next_retry"] - record["updated_at"], 12 * 3600)
         self.assertEqual(Path(first["backup"]).read_bytes(), original)
-        self.answer({"director": ["Director"]})
+        self.answer({"plot": "Added plot"})
         self.assertEqual(restored.process(path)["status"], "complete")
         self.assertEqual(len(self.engine().pending), 0)
         self.assertEqual(Doc(path).identity()["title"], "Preserved")
+
+    def test_valid_synopsis_completes_each_kind_without_optional_fields_or_queries(self):
+        for root in ("movie", "tvshow", "episodedetails"):
+            with self.subTest(root=root):
+                path = self.root / (root + ".nfo")
+                original = ("<" + root + "><plot>Valid synopsis</plot></" + root + ">").encode()
+                path.write_bytes(original)
+                engine = self.engine()
+                self.assertEqual(engine.process(path)["status"], "complete")
+                self.assertEqual(len(engine.pending), 0)
+                self.assertEqual(path.read_bytes(), original)
+                self.assertFalse(path.with_suffix(".nfo.bak").exists())
+        self.enricher.enrich_fields.assert_not_called()
+
+    def test_missing_synopsis_alone_controls_pending_and_source_requests(self):
+        path = self.root / "episode.nfo"
+        path.write_text("<episodedetails><season>1</season><episode>2</episode></episodedetails>")
+        engine = self.engine()
+        self.assertEqual(engine.process(path)["status"], "partial")
+        self.assertEqual(engine.pending.get(path)["missing"], ["plot"])
+        self.assertEqual(self.enricher.enrich_fields.call_args.args[2], ["plot"])
+        self.answer({"plot": "Episode synopsis"})
+        self.assertEqual(engine.process(path)["status"], "complete")
+        self.assertTrue(Doc(path).missing_fields())
+        self.assertEqual(len(engine.pending), 0)
+
+    def test_placeholder_synopsis_still_needs_completion(self):
+        for plot in ("", "Unknown", "N/A", "0", " "):
+            with self.subTest(plot=plot):
+                path = self.root / "episode.nfo"
+                path.write_text("<episodedetails><plot>" + plot + "</plot></episodedetails>")
+                self.assertEqual(Doc(path).missing_required(), ["plot"])
+                self.assertEqual(self.engine().process(path)["status"], "partial")
+
+    def test_upgrade_reconciles_old_fields_once_and_keeps_deadlines(self):
+        engine = self.engine()
+        complete = self.doc(missing=("rating", "votes", "mpaa"), name="complete.nfo")
+        incomplete = self.doc(missing=("plot", "director"), name="incomplete.nfo")
+        offline = self.doc(name="offline.nfo")
+        malformed = self.root / "malformed.nfo"
+        malformed.write_text("<movie>")
+        engine.pending.record(complete, ["rating", "votes", "mpaa"], 43200, attempted=True)
+        engine.pending.record(incomplete, ["plot", "director"], 43200, attempted=True)
+        engine.pending.record(offline, ["plot"], 43200, attempted=True)
+        engine.pending.record(malformed, ["plot"], 43200, attempted=True)
+        offline.unlink()
+        before = engine.pending.get(incomplete)
+        original = complete.read_bytes()
+        with patch.object(self, "save", wraps=self.save) as save:
+            restored = self.engine()
+        self.assertIsNone(restored.pending.get(complete))
+        self.assertEqual(complete.read_bytes(), original)
+        record = restored.pending.get(incomplete)
+        self.assertEqual(record["missing"], ["plot"])
+        for field in ("attempts", "last_attempt", "next_retry", "created_at"):
+            self.assertEqual(record[field], before[field])
+        self.assertIsNotNone(restored.pending.get(offline))
+        self.assertIsNotNone(restored.pending.get(malformed))
+        self.assertEqual(save.call_count, 1)
+        self.enricher.enrich_fields.assert_not_called()
+        with patch.object(self, "save", wraps=self.save) as save:
+            self.engine()
+        save.assert_not_called()
+
+    def test_upgrade_storage_failure_preserves_persisted_records(self):
+        engine = self.engine()
+        path = self.doc(missing=("rating",))
+        engine.pending.record(path, ["rating"], 43200)
+        original = copy.deepcopy(self.store)
+        with patch.object(self, "save", side_effect=OSError("database offline")):
+            with self.assertRaises(OSError):
+                self.engine()
+        self.assertEqual(self.store, original)
 
     def test_dry_run_has_no_source_requests_or_writes(self):
         path = self.doc()

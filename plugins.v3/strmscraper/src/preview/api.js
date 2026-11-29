@@ -20,10 +20,10 @@ export function createPreviewApi() {
   let nfoOptions = { enabled: true, retry_hours: 12 }
   const pending = media.slice(0, 3).map((item, index) => ({
     path: item.path + (item.type === 'tv' ? '/tvshow.nfo' : '/movie.nfo'),
-    missing: index === 0 ? ['plot', 'director'] : ['actor', 'studio'],
+    missing: ['plot'],
     attempts: index + 1, created_at: now - 86400, last_attempt: now - 3600,
     updated_at: now - 3600, next_retry: now + 39600,
-    reason: '多源补全后仍有缺失字段', in_scope: true,
+    reason: '多源补全后仍缺少有效简介', in_scope: true,
   }))
   const waiting = []
   let running = null

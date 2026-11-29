@@ -105,11 +105,11 @@ _FIELD_SCHEMAS: Dict[str, Dict[str, str]] = {
     },
 }
 
-# 核心（必需）字段：任一缺失即判「不完整」，用于统计与日志分级
+# 补全只要求有效简介；评分、分级和演职员等字段不触发重试
 _REQUIRED_FIELDS: Dict[str, set] = {
-    "movie": {"title", "year", "plot", "genre"},
-    "tvshow": {"title", "year", "plot", "genre"},
-    "episode": {"title", "season", "episode"},
+    "movie": {"plot"},
+    "tvshow": {"plot"},
+    "episode": {"plot"},
 }
 
 
@@ -210,7 +210,7 @@ class NfoDocument:
         return [f for f in self.required if self._read_field(f, self.schema[f]) is None]
 
     def is_complete(self) -> bool:
-        """核心字段齐全即视为完整。"""
+        """已有有效简介即视为补全，不要求其它元数据齐全。"""
         return not self.missing_required()
 
     def identity(self) -> Dict[str, Any]:

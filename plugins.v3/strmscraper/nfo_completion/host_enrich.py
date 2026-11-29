@@ -195,8 +195,14 @@ class HostEnricher:
             meta.type, meta.year, meta.begin_season, meta.begin_episode = media.type, media.year, season, episode
             text = renderer(meta=meta, mediainfo=media, season=season, episode=episode)
             if text:
-                doc = NfoDocument.from_xml(text)
-                if doc.kind == kind:
+                try:
+                    doc = NfoDocument.from_xml(text)
+                except ValueError as error:
+                    # Some providers return season XML for an episode request.
+                    if not str(error).startswith("不支持的 NFO 根节点"):
+                        raise
+                    doc = None
+                if doc is not None and doc.kind == kind:
                     if kind == "episode" and (doc.identity().get("season"), doc.identity().get("episode")) != (str(season), str(episode)):
                         return {}
                     if kind == "episode":
@@ -207,6 +213,13 @@ class HostEnricher:
                             if _valid_id(current_ids.get(source)) and str(current_ids[source]) != str(value):
                                 return {}
                     values = doc.values()
+                    if kind == "episode":
+                        # Generic host renderers wrap show metadata in episodedetails.
+                        # Matching requested numbers alone does not make it episode data.
+                        show_plot = getattr(candidate, "overview", None)
+                        plot = values.get("plot")
+                        if plot and show_plot and " ".join(plot.split()) == " ".join(show_plot.split()):
+                            values.pop("plot", None)
         if kind == "episode":
             # A show-level candidate can safely provide only the show title.
             if candidate.title:

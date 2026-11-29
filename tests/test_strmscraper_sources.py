@@ -151,6 +151,33 @@ class HostSourceTests(unittest.TestCase):
         self.assertEqual(result.updates, {"showtitle": "Show"})
         self.assertEqual(result.unresolved, ["plot", "runtime"])
 
+    def test_season_response_is_skipped_without_warning_and_next_source_supplies_plot(self):
+        self.primary.enrich.return_value = ({}, None)
+        season = Provider("douban", candidate(type=MediaType.TV, title="Show", year="2008"),
+                          "<season><plot>Season plot</plot><seasonnumber>2</seasonnumber></season>")
+        episode = Provider("imdb", candidate("imdb", type=MediaType.TV, title="Show", year="2008"),
+                           "<episodedetails><season>2</season><episode>1</episode><plot>Episode plot</plot></episodedetails>")
+        identity = {"showtitle": "Show", "season": "2", "episode": "1", "show": {"title": "Show", "year": "2008"}}
+        with patch.object(GLOBALS["logger"], "warn") as warn:
+            result = self.enrich([season, episode], ["plot"], identity, "episode")
+        self.assertEqual(result.updates, {"plot": "Episode plot"})
+        self.assertEqual(result.field_sources, {"plot": "imdb"})
+        warn.assert_not_called()
+
+    def test_generic_episode_wrapper_cannot_use_show_synopsis(self):
+        self.primary.enrich.return_value = ({}, None)
+        provider = Provider("imdb", candidate("imdb", type=MediaType.TV, title="Show", year="2008", overview="Show plot"),
+                            "<episodedetails><season>2</season><episode>1</episode><plot> Show   plot </plot></episodedetails>")
+        identity = {"showtitle": "Show", "season": "2", "episode": "1", "show": {"title": "Show", "year": "2008"}}
+        self.assertEqual(self.enrich([provider], ["plot"], identity, "episode").unresolved, ["plot"])
+
+    def test_synopsis_request_stops_after_primary_and_ignores_optional_gaps(self):
+        self.primary.enrich.return_value = ({"plot": "Real episode synopsis"}, None)
+        provider = Provider("douban", candidate())
+        result = self.enrich([provider], ["plot"])
+        self.assertEqual(result.updates, {"plot": "Real episode synopsis"})
+        self.assertEqual(provider.requests, [])
+
     def test_exact_episode_xml_is_accepted_including_specials(self):
         self.primary.enrich.return_value = ({}, None)
         provider = Provider("imdb", candidate("imdb", type=MediaType.TV, title="Show", year="2008"),

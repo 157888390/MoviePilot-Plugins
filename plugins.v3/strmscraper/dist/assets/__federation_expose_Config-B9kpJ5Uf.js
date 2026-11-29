@@ -375,14 +375,14 @@ return (_ctx, _cache) => {
           _createElementVNode("span", null, "04"),
           _createElementVNode("div", null, [
             _createElementVNode("h3", null, "NFO 多源补全"),
-            _createElementVNode("p", null, "保留已有内容，缺项继续从宿主其它数据源补充")
+            _createElementVNode("p", null, "简介优先：已有有效简介即完成，仅缺简介时查询其它数据源")
           ])
         ], -1)),
         _createElementVNode("div", _hoisted_21, [
           (_openBlock(), _createElementBlock(_Fragment, null, _renderList([
-            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后继续补缺' },
+            { key: 'nfo_enabled', label: '启用 NFO 补全', desc: '检查存量 NFO，并在刮削后补充缺失简介' },
             { key: 'nfo_backup', label: '写回前备份', desc: '保留同目录 .bak 备份' },
-            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失字段，不请求数据源' },
+            { key: 'nfo_dry_run', label: '仅检测不写回', desc: '只记录缺失简介，不请求数据源' },
           ], (option) => {
             return _createElementVNode("label", {
               key: option.key,
@@ -446,7 +446,7 @@ return (_ctx, _cache) => {
             onClick: _cache[11] || (_cache[11] = $event => (config.nfo_retry_hours = 48))
           }, "每两天一次")
         ]),
-        _cache[29] || (_cache[29] = _createElementVNode("p", { class: "cfg-field-tip" }, "未补齐的记录持久保存，重启后继续，实际补齐后自动移出。可处理独立 NFO；同一路径请只启用一处 NFO 补全。", -1))
+        _cache[29] || (_cache[29] = _createElementVNode("p", { class: "cfg-field-tip" }, "单集、整剧和电影 NFO 只要有有效简介就算完成，评分、人数、分级和演职员等不影响。缺简介的记录持久保存并定时重试；同一路径请只启用一处 NFO 补全。", -1))
       ])
     ]),
     _createElementVNode("footer", _hoisted_27, [
@@ -486,6 +486,6 @@ return (_ctx, _cache) => {
 }
 
 };
-const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-caefc991"]]);
+const Config = /*#__PURE__*/_export_sfc(_sfc_main, [['__scopeId',"data-v-1e88bba8"]]);
 
 export { Config as default };

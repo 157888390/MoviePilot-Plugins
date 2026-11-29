@@ -1,5 +1,6 @@
 """Complete one NFO in StrmScraper's existing worker; own no watcher or thread."""
 from pathlib import Path
+import xml.etree.ElementTree as ET
 from typing import Callable
 
 from .host_enrich import HostEnricher
@@ -17,6 +18,15 @@ class NfoCompletion:
         self.backup = backup
         self.dry_run = dry_run
         self.enricher = enricher if enricher is not None else HostEnricher()
+        # Upgrade old all-fields records without querying providers or writing NFOs.
+        self.pending.reconcile(self._inspect_pending)
+
+    @staticmethod
+    def _inspect_pending(path):
+        try:
+            return NfoDocument(Path(path)).missing_required()
+        except (OSError, ValueError, ET.ParseError):
+            return None
 
     def process(self, path: Path, cancelled: Callable[[], bool] = lambda: False):
         path = Path(path)
@@ -41,13 +51,13 @@ class NfoCompletion:
                     result.update(status="unsupported", message=str(error))
                     return result
                 raise
-            missing = doc.missing_fields()
+            missing = doc.missing_required()
             result["missing"] = missing
             if not missing:
                 self.pending.remove(path)
-                result.update(status="complete", message="NFO 字段已完整")
+                result.update(status="complete", message="已有有效简介，补全已完成")
                 return result
-            self.pending.record(path, missing, self.interval, "等待宿主多源补全")
+            self.pending.record(path, missing, self.interval, "等待宿主多源补全简介")
             if self.dry_run:
                 self.pending.record(path, missing, self.interval, "仅检测不写回")
                 result.update(status="detected", message="已记录缺失字段，仅检测不写回")
@@ -59,15 +69,15 @@ class NfoCompletion:
                 result.update(status="canceled", message="补全已取消，未写回 NFO")
                 return result
             written, backup_path = doc.apply(enriched.updates, tmdb_id=enriched.tmdb_id, backup=self.backup)
-            remaining = NfoDocument(path).missing_fields()
+            remaining = NfoDocument(path).missing_required()
             if remaining:
-                self.pending.record(path, remaining, self.interval, "多源补全后仍有缺失字段")
+                self.pending.record(path, remaining, self.interval, "多源补全后仍缺少有效简介")
             else:
                 self.pending.remove(path)
             result.update(status="partial" if remaining else "complete", written=written,
                           missing=remaining, sources=enriched.field_sources, backup=backup_path,
                           message=f"写入 {written} 个字段；" +
-                                  ("仍缺：" + ", ".join(remaining) if remaining else "字段已完整"))
+                                  ("仍缺少有效简介" if remaining else "简介已补齐"))
         except Exception as error:
             try:
                 self.pending.record(path, missing, self.interval,
