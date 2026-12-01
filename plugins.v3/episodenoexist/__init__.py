@@ -10,7 +10,7 @@ import secrets
 import time
 from copy import deepcopy
 from enum import Enum
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from threading import Event, Lock
 from typing import Any, Dict, List, Optional, TypedDict
 
@@ -155,7 +155,7 @@ class EpisodeNoExist(_PluginBase):
     plugin_name = "缺失集数订阅"
     plugin_desc = "检查媒体库电视剧缺集并添加订阅，适配 MoviePilot V3"
     plugin_icon = "https://raw.githubusercontent.com/157888390/MoviePilot-Plugins/main/icons/episodenoexist.png"
-    plugin_version = "3.1.0"
+    plugin_version = "3.2.0"
     plugin_author = "boeto,157888390"
     author_url = "https://github.com/157888390/MoviePilot-Plugins"
     plugin_config_prefix = "episodenoexist_"
@@ -243,9 +243,10 @@ class EpisodeNoExist(_PluginBase):
 
     def get_api(self) -> List[Dict[str, Any]]:
         """修改记录的接口使用登录认证及 POST，不在页面传输 API 密钥。"""
-        return [{"path": "/" + name, "endpoint": getattr(self, name),
+        return [{"path": "/records", "endpoint": self.list_records, "methods": ["GET"], "auth": "bear",
+                 "summary": "获取全部缺集核对记录", "response_model": Response[dict]}] + [{"path": "/" + name, "endpoint": getattr(self, name),
                  "methods": ["POST"], "auth": "bear", "summary": summary,
-                 "response_model": Response[None]}
+                 "response_model": Response[dict] if name == 'preview_alignment' else Response[None]}
                 for name, summary in (("delete_history", "删除缺集检查记录"),
                                       ("set_all_exist_history", "标记缺集记录为存在"),
                                       ("preview_alignment", "预览单集重新整理"),
@@ -502,7 +503,7 @@ class EpisodeNoExist(_PluginBase):
         return self._change_history(key, "subscribe")
 
     def preview_alignment(self, key: str = Body(...), old: str = Body(...),
-                          _: object = Depends(get_current_active_manage_user)) -> Response[None]:
+                          _: object = Depends(get_current_active_manage_user)) -> Response[dict]:
         return self._alignment_action(key, old, None)
 
     def confirm_alignment(self, key: str = Body(...), old: str = Body(...), token: str = Body(..., min_length=1),
@@ -540,6 +541,9 @@ class EpisodeNoExist(_PluginBase):
                 message = journal[old]
             record.pop('alignment_error', None)
             self.save_data('history', history)
+            if token is None:
+                fields = {k: plan.get(k) for k in ('src', 'current', 'target')}
+                return Response(success=True, message=message, data=dict(paths=fields, token=record['preview']['token']))
             return Response(success=True, message=message)
         except Exception as exc:
             message = str(exc) if isinstance(exc, ValueError) else '宿主查询或整理失败，请核对整理历史'
@@ -776,5 +780,27 @@ class EpisodeNoExist(_PluginBase):
             "whitelist_librarys": "",
         }
 
+    @staticmethod
+    def get_render_mode():
+        if (Path(__file__).parent / 'dist' / 'assets' / 'remoteEntry.js').is_file():
+            return 'vue', 'dist/assets'
+        return 'vuetify', None
+
     def get_page(self) -> List[Dict[str, Any]]:
+        if self.get_render_mode()[0] == 'vue':
+            return []
         return render_page(self._history()['details'], self._history_type, settings.MP_DOMAIN())
+
+    def list_records(self, _: object = Depends(get_current_active_manage_user)) -> Response[dict]:
+        rows = []
+        for key, r in self._history()['details'].items():
+            info = r.get('tv_no_exist_info') or {}
+            journal = r.get('journal') or {}
+            changes = [dict(old=c['old'], new=c['new'], state=journal.get(c['old'])) for c in info.get('alignment', [])]
+            rows.append(dict(key=key, title=info.get('title') or '未知剧集', tmdbid=info.get('tmdbid'),
+                             status=r.get('exist_status'), updated=r.get('last_update_full') or '',
+                             error=r.get('error') or r.get('alignment_error'), checked=bool(info.get('numbering_checked')),
+                             ignored=bool(r.get('ignored')), changes=changes,
+                             missing=list((info.get('season_episode_no_exist_info') or {}).values())))
+        rows.sort(key=lambda row: row['updated'], reverse=True)
+        return Response(success=True, data=dict(records=rows, default_filter=self._history_type))

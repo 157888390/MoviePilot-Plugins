@@ -4,7 +4,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 插件版本 | 3.1.0 |
+| 插件版本 | 3.2.0 |
 | 最低宿主版本 | MoviePilot 3.2.14 |
 | 上游 | boeto/MoviePilot-Plugins 的 EpisodeNoExist 2.0.5 |
 | 许可证 | GPL-3.0，见本目录 LICENSE |
@@ -57,6 +57,12 @@ V3 使用 `media_source/media_id`；其他数据源条目必须已关联 TMDB ID
 `python -m unittest discover -s tests -p "test_episodenoexist*.py" -q`
 
 本地测试使用宿主边界替身；设置 `EPISODENOEXIST_TEST_HOST=1` 可在宿主对真实 SDK 和模型运行同一套测试。DEV 实例不启动宿主周期服务，可直接调用 `refresh()` 或用 APScheduler 验证触发器。
+
+### v3.2.0
+
+Vue 详情页支持点击统计筛选、剧名搜索和分页。
+
+点击「已检查」查看全部记录，「存在缺失」和「待对齐」均从完整历史筛选。可叠加剧名或 TMDB ID 搜索；刷新记录保留当前筛选，不触发扫描或整理。
 
 ### v3.1.0
 

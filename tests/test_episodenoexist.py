@@ -413,13 +413,42 @@ class EpisodeNoExistTests(unittest.TestCase):
 
     def test_native_page_uses_post_without_api_token(self):
         self.plugin.refresh()
-        with patch.object(P, "settings", NS(TZ="Asia/Shanghai", MP_DOMAIN=lambda: "https://mp.example/")):
+        with patch.object(self.plugin, 'get_render_mode', return_value=('vuetify', None)), patch.object(P, "settings", NS(TZ="Asia/Shanghai", MP_DOMAIN=lambda: "https://mp.example/")):
             page = self.plugin.get_page()
         text = json.dumps(page, ensure_ascii=False)
         self.assertNotIn("apikey", text)
         self.assertIn('"method": "post"', text)
         self.assertIn("https://mp.example/#/media?", text)
         self.assertIn("media_id=42", text)
+
+    def test_vue_mode_loads_both_federated_components(self):
+        self.assertEqual(self.plugin.get_render_mode(), ('vue', 'dist/assets'))
+        self.assertEqual(self.plugin.get_page(), [])
+        entry = (Path(P.__file__).parent / 'dist/assets/remoteEntry.js').read_text('utf-8')
+        for component in ('./Page', './Config'):
+            self.assertIn(component, entry)
+
+    def test_records_endpoint_returns_full_history_without_preview_credentials(self):
+        self.plugin._history_type = '最新6条记录'
+        records = {str(i): {'last_update_full': f'{i:03}', 'exist_status': '存在缺失' if i < 12 else '全部存在',
+                            'preview': {'token': 'private-token'}, 'tv_no_exist_info': {'title': f'Show {i}',
+                            'alignment': [{'old': 'S02E01', 'new': 'S01E26', 'path': '/private/file'}] if i < 2 else []}}
+                   for i in range(72)}
+        self.store['history'] = {'details': records}
+        app = FastAPI()
+        app.dependency_overrides[P.get_current_active_manage_user] = lambda: True
+        api = next(api for api in self.plugin.get_api() if api['path'] == '/records')
+        app.add_api_route(api['path'], api['endpoint'], methods=api['methods'])
+        with TestClient(app) as client:
+            response = client.get('/records')
+        self.assertEqual(response.status_code, 200, response.text)
+        data = response.json()['data']
+        self.assertEqual(data['default_filter'], self.plugin._history_type)
+        rows = data['records']
+        self.assertEqual([r['key'] for r in rows], [str(i) for i in reversed(range(72))])
+        self.assertEqual(sum(r['status'] == '存在缺失' for r in rows), 12)
+        self.assertEqual([r['key'] for r in rows if r['changes']], ['1', '0'])
+        self.assertNotIn('private', response.text)
 
     def test_legacy_history_cannot_subscribe_until_rescan(self):
         self.plugin.refresh()
