@@ -81,14 +81,15 @@
     "name": "缺失集数订阅",
     "description": "检查媒体库电视剧缺失集数，支持手动或定时添加订阅，适配 MoviePilot V3。",
     "labels": "电视剧,缺集,订阅,媒体库",
-    "version": "3.0.0",
+    "version": "3.1.0",
     "icon": "https://raw.githubusercontent.com/157888390/MoviePilot-Plugins/main/icons/episodenoexist.png",
     "plugin_readme": "https://raw.githubusercontent.com/157888390/MoviePilot-Plugins/main/plugins.v3/episodenoexist/README.md",
     "author": "boeto,157888390",
     "level": 2,
     "release": true,
-    "system_version": ">=3.0.3",
+    "system_version": ">=3.2.14",
     "history": {
+      "v3.1.0": "新增缺集核对页、剧集组匹配与逐集重新整理",
       "v3.0.0": "适配V3媒体身份与订阅，修复缺集记录重检"
     }
   }

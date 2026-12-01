@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from threading import Event, Lock
 import types
 import unittest
@@ -41,6 +42,11 @@ def load_plugin():
             message: str = ""
             data: Optional[T] = None
         exports = {
+            "app.api": {}, "app.api.dependencies": {},
+            "app.api.dependencies.auth": {"get_current_active_manage_user": lambda: True},
+            "app.chain.transfer": {"TransferChain": Mock()}, "app.chain.storage": {"StorageChain": Mock()},
+            "app.schemas.transfer": {"EpisodeFormat": types.SimpleNamespace},
+            "app.sdk.queries": {"list_transfer_history": Mock()},
             "app": {}, "app.sdk": {}, "app.chain": {}, "app.db": {}, "app.db.oper": {},
             "app.plugins": {}, "app.schemas": {},
             "app.sdk.plugin": {"_PluginBase": type("PluginBase", (), {})},
@@ -72,6 +78,76 @@ def load_plugin():
 
 P = load_plugin()
 NS = types.SimpleNamespace
+
+
+class ReorganizationTests(unittest.TestCase):
+    def setUp(self):
+        stack = self.enterContext(contextlib.ExitStack())
+        base = Path(stack.enter_context(TemporaryDirectory())).resolve()
+        self.root = base / 'Show'
+        self.current = self.root / 'Season 2' / 'Show.S02E01.strm'
+        self.current.parent.mkdir(parents=True)
+        self.current.write_bytes(b'https://media.invalid/test')
+        self.target = self.root / 'Season 1' / 'Show.S01E26.strm'
+        self.file = NS(path=str(self.current), storage='local', type='file', size=self.current.stat().st_size, fileid='fixture')
+        self.row = NS(id=1, src=str(base / 'download.strm'), src_storage='local', dest=str(self.current), dest_storage='local',
+                      dest_fileitem={'path': str(self.current), 'size': self.file.size, 'fileid': 'fixture', 'type': 'file'})
+        def mock(name):
+            return stack.enter_context(patch.object(P.reorganize, name))
+        self.query = mock('list_transfer_history')
+        self.query.return_value = NS(total=1, items=[self.row])
+        self.storage = mock('StorageChain').return_value
+        self.storage.get_file_item_strict.side_effect = lambda _, path: self.file if path.exists() else None
+        self.transfer = mock('TransferChain').return_value.manual_transfer
+        self.preview = dict(success=True, source=str(self.current), target=str(self.target), season=1, episode=26)
+        self.transfer.return_value = (True, {'items': [self.preview]})
+
+    def prepare(self):
+        return P.reorganize.prepare({'media_id': '42', 'path': str(self.root)}, {'old':'S02E01', 'season':1, 'episode':26})
+
+    def test_single_file_preview_and_verified_receipt(self):
+        args, plan = self.prepare()
+        self.assertEqual(self.query.call_args.kwargs['filters']['episodes'], 'E01')
+        self.assertTrue(self.transfer.call_args.kwargs['preview'])
+        self.assertIs(args['fileitem'], self.file)
+        self.assertEqual(args['epformat'].detail, '26')
+        self.assertFalse(args['sync_extra_files'] or args['force'] or args['background'])
+        receipt = dict(source=str(self.current), target=str(self.target), state='completed')
+        self.transfer.return_value = (True, {'items': [receipt]})
+        self.assertEqual(P.reorganize.submit(args, plan), '已整理')
+        self.assertTrue(self.transfer.call_args.kwargs['report_results'])
+        self.assertFalse(self.transfer.call_args.kwargs['preview'])
+        receipt.update(target='different')
+        self.assertNotEqual(P.reorganize.submit(args, plan), '已整理')
+
+    def test_requires_unique_history(self):
+        for count in [0, 2]:
+            self.query.return_value = NS(total=count, items=[self.row]*count)
+            with self.assertRaises(ValueError): self.prepare()
+        self.transfer.assert_not_called()
+
+    def test_rejects_changed_snapshot_and_download_source(self):
+        self.row.dest_fileitem['size'] += 1
+        with self.assertRaises(ValueError): self.prepare()
+        self.row.dest_fileitem['size'] -= 1
+        self.row.src = self.row.dest
+        with self.assertRaises(ValueError): self.prepare()
+        self.transfer.assert_not_called()
+
+    def test_rejects_wrong_season_collision_or_escape(self):
+        self.preview.update(season=2)
+        with self.assertRaises(ValueError): self.prepare()
+        self.preview.update(season=1)
+        self.target.parent.mkdir()
+        self.target.touch()
+        with self.assertRaises(ValueError): self.prepare()
+        self.preview.update(target=str(self.root.parent / 'outside.strm'))
+        with self.assertRaises(ValueError): self.prepare()
+        self.assertTrue(all(call.kwargs['preview'] for call in self.transfer.call_args_list))
+
+    def test_rejects_relative_strm_on_directory_change(self):
+        self.current.write_bytes(b'../media/test.mkv')
+        with self.assertRaisesRegex(ValueError, 'STRM'): self.prepare()
 
 
 class EpisodeNoExistTests(unittest.TestCase):
@@ -135,6 +211,61 @@ class EpisodeNoExistTests(unittest.TestCase):
         result = self.plugin._inspect_item(self.item, {})
         self.assertFalse(result["season_episode_no_exist_info"])
         self.plugin._tmdbChain.tmdb_episodes.assert_not_called()
+
+    def group_catalog(self):
+        self.media.seasons = {1: list(range(1, 52))}
+        self.media.episode_groups = [{'id': 'seasons'}]
+        self.plugin._tmdbChain.tmdb_group_seasons.return_value = [NS(season_number=s, episode_count=25) for s in (1, 2)]
+        def episodes(tmdbid, season, episode_group=None):
+            start = (season - 1) * 25 if episode_group else 0
+            return [NS(id=start+i, episode_number=i, name=str(start+i), air_date='2027-01-10' if i == 51 else '2025-11-01')
+                    for i in range(1, 26 if episode_group else 52)]
+        self.plugin._tmdbChain.tmdb_episodes.side_effect = episodes
+        return {1: list(range(1, 26)), 2: list(range(1, 26))}
+
+    def test_alternate_order_complete_partial_and_missing(self):
+        inventory = self.group_catalog()
+        inspect_item = lambda: self.plugin._inspect_item(self.item, inventory)
+        info = inspect_item()
+        self.assertEqual(info['season_episode_no_exist_info'], {})
+        self.assertEqual([(r['old'], r['new']) for r in info['alignment']], [(f'S02E{i:02}', f'S01E{i+25}') for i in range(1, 26)])
+        inventory[2].remove(1)
+        inventory[1].append(26)
+        self.assertEqual(len(inspect_item()['alignment']), 24)
+        self.assertFalse(inspect_item()['season_episode_no_exist_info'])
+        inventory[2].remove(7)
+        info = inspect_item()
+        self.assertEqual(info['season_episode_no_exist_info']['2']['episode_no_exist'], [7])
+        self.assertTrue(self.plugin._subscribe(info))
+        for call in (self.plugin._subChain.add, self.plugin._subOper.exists):
+            self.assertEqual(call.call_args.kwargs['episode_group'], 'seasons')
+
+    def test_ambiguous_group_blocks_auto_subscription(self):
+        inventory = self.group_catalog()
+        self.media.episode_groups.append({'id': 'also-matches'})
+        self.plugin._msChain.episodes.return_value = [NS(season=s, episodes=v) for s, v in inventory.items()]
+        self.plugin._no_exist_action = P.NoExistAction.ADD_SUBSCRIBE.value
+        self.plugin.refresh()
+        self.assertEqual(self.record()['exist_status'], P.HistoryStatus.FAILED.value)
+        self.plugin._subChain.add.assert_not_called()
+
+    def test_preview_confirmation_rechecks_and_prevents_replay(self):
+        inv = self.group_catalog()
+        self.plugin._msChain.episodes.return_value = [NS(season=s, episodes=v) for s, v in inv.items()]
+        self.plugin.refresh()
+        key = next(iter(self.store['history']['details']))
+        old = 'S02E01'
+        with patch.object(P.reorganize, 'prepare', return_value=({}, {'target': 'a'})) as prepare, patch.object(P.reorganize, 'submit', return_value='已整理') as submit:
+            self.assertTrue(self.plugin.preview_alignment(key, old).success)
+            token = self.record()['preview']['token']
+            prepare.return_value = ({}, {'target': 'b'})
+            self.assertFalse(self.plugin.confirm_alignment(key, old, token).success)
+            submit.assert_not_called()
+            self.assertTrue(self.plugin.preview_alignment(key, old).success)
+            token = self.record()['preview']['token']
+            self.assertTrue(self.plugin.confirm_alignment(key, old, token).success)
+            self.assertFalse(self.plugin.confirm_alignment(key, old, token).success)
+            submit.assert_called_once()
 
     def test_missing_entire_season(self):
         self.plugin._only_season_exist = False
@@ -289,6 +420,15 @@ class EpisodeNoExistTests(unittest.TestCase):
         self.assertIn('"method": "post"', text)
         self.assertIn("https://mp.example/#/media?", text)
         self.assertIn("media_id=42", text)
+
+    def test_legacy_history_cannot_subscribe_until_rescan(self):
+        self.plugin.refresh()
+        key = next(iter(self.store['history']['details']))
+        self.record()['tv_no_exist_info'].pop('numbering_checked')
+        self.assertFalse(self.plugin.add_subscribe_history(key).success)
+        self.plugin._subChain.add.assert_not_called()
+        self.plugin.refresh()
+        self.assertTrue(self.plugin.add_subscribe_history(key).success)
 
     def test_cron_reconciles_with_real_scheduler(self):
         scheduler = BackgroundScheduler(timezone="Asia/Shanghai")
